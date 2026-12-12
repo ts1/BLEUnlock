@@ -104,14 +104,13 @@ defaults write jp.sone.BLEUnlock unlockDiagnostics -bool false
 
 ## Building and testing
 
-The project retains its upstream macOS 10.13 deployment target. A local build
-with Xcode 27 needs a supported deployment-target override; this does not change
-the checked-in minimum target. For a compilation check without code signing:
+The project targets macOS 12 or later, the minimum deployment target supported
+by Xcode 27. For a compilation check without code signing:
 
 ```sh
 xcodebuild -project BLEUnlock.xcodeproj -scheme BLEUnlock \
   -configuration Debug -derivedDataPath .build/DerivedData \
-  MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build
+  CODE_SIGNING_ALLOWED=NO build
 ```
 
 Run the regression tests with Python 3 available, from an interactive, logged-in
@@ -127,11 +126,6 @@ read Keychain, query live accessibility elements, or lock the screen. Constructi
 Core Graphics events still requires a working GUI session. An agent sandbox or
 headless environment can block that operation. The script limits each suite to
 45 seconds and reports a timeout as an environment limitation.
-
-The added Swift helpers also pass an API-availability type check targeting
-`x86_64-apple-macosx10.13`. This is not an older-OS runtime test. Xcode 27 rejects
-the project's unchanged 10.13 deployment target before compilation because its
-supported range starts at macOS 12; CI therefore uses the same 12.0 override.
 
 A real lock → wake → unlock sequence on macOS 27.0.1 has been confirmed by user
 observation and diagnostic logs. Automated tests validate the local policies and
