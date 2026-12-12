@@ -854,6 +854,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
             item.state = .on
         }
         
+        mainMenu.addItem(withTitle: t("unlock_permissions"), action: #selector(showUnlockPermissions), keyEquivalent: "")
         mainMenu.addItem(withTitle: t("set_password"), action: #selector(askPassword), keyEquivalent: "")
 
         item = mainMenu.addItem(withTitle: t("passive_mode"), action: #selector(togglePassiveMode), keyEquivalent: "")
@@ -872,17 +873,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         statusItem.menu = mainMenu
     }
 
-    func checkAccessibility() {
-        // Platform SSO target validation reads only AX focus roles and ownership.
-        let key = kAXTrustedCheckOptionPrompt.takeRetainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-        if #available(macOS 10.15, *) {
-            if !CGPreflightPostEventAccess() {
-                // This requests consent without posting a synthetic key.
-                // Its immediate result can precede the user's decision.
-                let granted = CGRequestPostEventAccess()
-                logUnlock("Event-posting permission requested: immediateResult=\(granted)")
-            }
+    private var hasUnlockPermissions: Bool {
+        canPostKeyboardEvents() &&
+            (!prefs.bool(forKey: "allowPlatformSSOUnlock") || AXIsProcessTrusted())
+    }
+
+    @objc func showUnlockPermissions() {
+        let canUnlock = hasUnlockPermissions
+        let alert = NSAlert()
+        alert.messageText = t(canUnlock ? "unlock_permissions_ready" : "unlock_permissions_needed")
+        alert.informativeText = t(canUnlock ? "unlock_permissions_ready_detail" : "unlock_permissions_steps")
+        if !canUnlock {
+            alert.addButton(withTitle: t("unlock_permissions_settings"))
+        }
+        alert.addButton(withTitle: t(canUnlock ? "unlock_permissions_ok" : "unlock_permissions_later"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn && !canUnlock,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
     }
 
@@ -946,7 +954,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         if ble.unlockRSSI != ble.UNLOCK_DISABLED && !prefs.bool(forKey: "wakeWithoutUnlocking") && fetchPassword() == nil {
             askPassword()
         }
-        checkAccessibility()
+        if ble.unlockRSSI != ble.UNLOCK_DISABLED, !prefs.bool(forKey: "wakeWithoutUnlocking"),
+           !hasUnlockPermissions {
+            DispatchQueue.main.async { self.showUnlockPermissions() }
+        }
         checkUpdate()
 
         // Hide dock icon.

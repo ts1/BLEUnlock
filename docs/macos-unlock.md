@@ -29,11 +29,12 @@ success. It does not repeatedly submit the password when confirmation is absent.
 
 ## Permissions and stored password
 
-Grant the permissions requested by macOS for the installed BLEUnlock build.
-On supported versions, startup uses `CGRequestPostEventAccess()` to request event
-posting access, alongside the Accessibility permission check. The immediate
-return value from a permission request can precede the user's decision. Quit and
-relaunch BLEUnlock after completing the system permission prompts.
+On launch, if automatic unlock is enabled and macOS reports missing access,
+BLEUnlock shows its own permission guide. You can reopen it at any time from
+**Unlock Permissions…** in the menu bar. Use **Open System Settings** to enable
+the copy in Applications under **Privacy & Security → Accessibility**. If it is
+missing, add it with the plus button. Reopen the guide to check whether the
+running app has access. If macOS asks you to relaunch, quit and reopen the app.
 
 Replacing or signing the app differently can change its permission identity.
 If macOS no longer recognizes the grant, the user must grant access to the new

@@ -38,3 +38,12 @@
 "wake_without_unlocking" = "唤醒时不需解锁";
 "allow_platform_sso_unlock" = "使用 Platform SSO 锁屏界面";
 "platform_sso_unlock_help" = "仅用于接受本机登录密码的 Mac 原生锁屏界面。";
+
+"unlock_permissions" = "解锁权限…";
+"unlock_permissions_ready" = "解锁权限已启用";
+"unlock_permissions_needed" = "允许 BLEUnlock 自动解锁 Mac";
+"unlock_permissions_ready_detail" = "BLEUnlock 已获得向 Mac 锁屏发送键盘输入所需的权限。";
+"unlock_permissions_steps" = "前往「系统设置 → 隐私与安全性 → 辅助功能」，开启 BLEUnlock。如果列表中找不到，点「＋」从「应用程序」添加。授权后可从「解锁权限」重新检查。跳过授权仍可使用锁屏和亮屏功能。";
+"unlock_permissions_settings" = "打开系统设置";
+"unlock_permissions_ok" = "好";
+"unlock_permissions_later" = "稍后";
