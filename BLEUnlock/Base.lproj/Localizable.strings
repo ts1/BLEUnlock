@@ -36,3 +36,14 @@
 "use_screensaver_to_lock" = "Use Screensaver to Lock";
 "wake_on_proximity" = "Wake on Proximity";
 "wake_without_unlocking" = "Wake without Unlocking";
+"allow_platform_sso_unlock" = "Use Platform SSO Lock Screen";
+"platform_sso_unlock_help" = "Enable only for the native Mac lock screen that accepts your Mac login password.";
+
+"unlock_permissions" = "Unlock Permissions…";
+"unlock_permissions_ready" = "Unlock Permissions Are Enabled";
+"unlock_permissions_needed" = "Allow BLEUnlock to Unlock Your Mac";
+"unlock_permissions_ready_detail" = "BLEUnlock can send keyboard input to the Mac lock screen.";
+"unlock_permissions_steps" = "In System Settings → Privacy & Security → Accessibility, enable BLEUnlock. If it is missing, use + to add BLEUnlock from Applications. Return to Unlock Permissions to recheck. Locking and waking still work without this permission.";
+"unlock_permissions_settings" = "Open System Settings";
+"unlock_permissions_ok" = "OK";
+"unlock_permissions_later" = "Later";

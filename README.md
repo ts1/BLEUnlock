@@ -24,7 +24,7 @@ This document is also available in [Japanese (日本語版はこちら)](README.
 ## Requirements
 
 - A Mac with Bluetooth Low Energy support
-- macOS 10.13 (High Sierra) or later
+- macOS 12 (Monterey) or later
 - iPhone 5s or newer, Apple Watch (all), or another BLE device that has [static MAC address](#notes-on-mac-address) and transmits signal periodically
 
 ## Installation
@@ -89,6 +89,9 @@ To identify the device, try moving the device closer to or farther away from the
 If you don't see *any* device in the list, try resetting the Bluetooth module as described below.
 
 ### It fails to unlock
+
+See [Unlocking on recent macOS versions](docs/macos-unlock.md) for permission
+setup, optional Platform SSO lock-screen support, and diagnostic logs.
 
 Make sure BLEUnlock is turned on in *System Preferences* > *Security & Privacy* > *Privacy* > *Accessibility*.
 If it is already on, try turning it off and on again.
