@@ -78,3 +78,12 @@
 "rule_group" = "Gruppe";
 "rule_no_devices" = "Fant ingen andre enheter i nærheten.";
 "rule_unnamed" = "Enhet uten navn";
+
+"threshold_custom" = "Egne terskler";
+"threshold_defaults" = "Standardterskler";
+"threshold_lock" = "Lås";
+"threshold_unlock" = "Lås opp";
+"threshold_reset" = "Bruk standardverdier";
+"threshold_help" = "Når du endrer én verdi, lagres begge tersklene for denne enheten.";
+"threshold_disabled" = "Handlinger som er slått av i de generelle innstillingene, forblir avslått med egne terskler.";
+"threshold_global" = "Generelle innstillinger";

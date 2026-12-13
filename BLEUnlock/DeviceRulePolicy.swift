@@ -1,3 +1,14 @@
+struct DeviceThresholds: Codable, Equatable {
+    let lock: Int
+    let unlock: Int
+    static let range = -95 ... -30
+    static let defaults = DeviceThresholds(lock: -80, unlock: -60)
+
+    var isValid: Bool {
+        Self.range.contains(lock) && Self.range.contains(unlock) && lock <= unlock
+    }
+}
+
 enum ProximityState: Equatable {
     case unknown, near, away
 }

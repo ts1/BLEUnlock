@@ -78,3 +78,12 @@
 "rule_group" = "Group";
 "rule_no_devices" = "No other devices found nearby.";
 "rule_unnamed" = "Unnamed device";
+
+"threshold_custom" = "Custom thresholds";
+"threshold_defaults" = "Default thresholds";
+"threshold_lock" = "Lock";
+"threshold_unlock" = "Unlock";
+"threshold_reset" = "Use defaults";
+"threshold_help" = "Adjusting a value saves both thresholds for this device.";
+"threshold_disabled" = "Actions switched off globally stay off even with custom thresholds.";
+"threshold_global" = "General settings";

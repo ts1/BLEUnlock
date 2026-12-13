@@ -78,3 +78,12 @@
 "rule_group" = "Grupp";
 "rule_no_devices" = "Inga andra enheter hittades i närheten.";
 "rule_unnamed" = "Namnlös enhet";
+
+"threshold_custom" = "Egna tröskelvärden";
+"threshold_defaults" = "Standardvärden";
+"threshold_lock" = "Lås";
+"threshold_unlock" = "Lås upp";
+"threshold_reset" = "Använd standardvärden";
+"threshold_help" = "När du ändrar ett värde sparas båda tröskelvärdena för den här enheten.";
+"threshold_disabled" = "Åtgärder som stängts av i de allmänna inställningarna förblir avstängda även med egna tröskelvärden.";
+"threshold_global" = "Allmänna inställningar";

@@ -78,3 +78,12 @@
 "rule_group" = "Gruppe";
 "rule_no_devices" = "Keine weiteren Geräte in der Nähe gefunden.";
 "rule_unnamed" = "Unbenanntes Gerät";
+
+"threshold_custom" = "Eigene Schwellen";
+"threshold_defaults" = "Standardschwellen";
+"threshold_lock" = "Sperren";
+"threshold_unlock" = "Entsperren";
+"threshold_reset" = "Standardwerte";
+"threshold_help" = "Änderst du einen Wert, werden beide Schwellen für dieses Gerät gespeichert.";
+"threshold_disabled" = "Global deaktivierte Aktionen bleiben auch bei eigenen Schwellen ausgeschaltet.";
+"threshold_global" = "Allgemeine Einstellungen";

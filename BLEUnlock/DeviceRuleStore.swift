@@ -4,6 +4,23 @@ struct DeviceRuleStore {
     struct Configuration: Codable, Equatable {
         let rule: DeviceRule
         let names: [String: String]
+        let thresholds: [String: DeviceThresholds]
+
+        init(rule: DeviceRule, names: [String: String], thresholds: [String: DeviceThresholds] = [:]) {
+            self.rule = rule
+            self.names = names
+            self.thresholds = thresholds
+        }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            rule = try fields.decode(DeviceRule.self, forKey: .rule)
+            names = try fields.decode([String: String].self, forKey: .names)
+            // Older v1 records omit this key. An explicit null is a damaged record.
+            thresholds = fields.contains(.thresholds)
+                ? try fields.decode([String: DeviceThresholds].self, forKey: .thresholds)
+                : [:]
+        }
     }
 
     private enum StoreError: Error { case invalidRecord }
@@ -40,9 +57,13 @@ struct DeviceRuleStore {
 
     private static func validated(_ config: Configuration) throws -> Configuration {
         guard config.rule.isValid else { throw StoreError.invalidRecord }
+        let ids = Set(config.rule.identifiers)
+        guard config.thresholds.allSatisfy({ ids.contains($0.key) && $0.value.isValid }) else {
+            throw StoreError.invalidRecord
+        }
         var names: [String: String] = [:]
         let separators = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
-        for id in config.rule.identifiers {
+        for id in ids {
             guard UUID(uuidString: id)?.uuidString == id else { throw StoreError.invalidRecord }
             if let value = config.names[id] {
                 let name = value.components(separatedBy: separators)
@@ -50,6 +71,6 @@ struct DeviceRuleStore {
                 if !name.isEmpty { names[id] = name }
             }
         }
-        return Configuration(rule: config.rule, names: names)
+        return Configuration(rule: config.rule, names: names, thresholds: config.thresholds)
     }
 }

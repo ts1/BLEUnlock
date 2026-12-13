@@ -4,6 +4,9 @@ import CoreBluetooth
 import SwiftUI
 
 extension AppDelegate: NSPopoverDelegate {
+    var showsWakeOnly: Bool { prefs.bool(forKey: "wakeWithoutUnlocking") }
+    var wakeOnlyDisabled: Bool { showsWakeOnly && !prefs.bool(forKey: "wakeOnProximity") }
+
     func installStatusMenu() {
         guard #available(macOS 12, *), let button = statusItem.button else {
             statusItem.menu = mainMenu
@@ -223,13 +226,16 @@ private struct StatusPanel: View {
             }
 
             card {
+                if !ble.thresholds.isEmpty {
+                    Text(t("threshold_global")).font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
+                }
                 choice(t("panel_lock"), "lock", threshold(ble.lockRSSI, ble.LOCK_DISABLED), app.lockRSSIMenu)
                 Divider()
-                let wakeOnly = app.prefs.bool(forKey: "wakeWithoutUnlocking")
-                let wakeOff = wakeOnly && !app.prefs.bool(forKey: "wakeOnProximity")
+                let wakeOnly = app.showsWakeOnly
                 let value = threshold(ble.unlockRSSI, ble.UNLOCK_DISABLED)
                 choice(wakeOnly ? t("panel_wake") : t("panel_unlock"), wakeOnly ? "sun.max" : "lock.open",
-                       wakeOff && ble.unlockRSSI != ble.UNLOCK_DISABLED ? "\(t("panel_off")) · \(value)" : value,
+                       app.wakeOnlyDisabled && ble.unlockRSSI != ble.UNLOCK_DISABLED ? "\(t("panel_off")) · \(value)" : value,
                        app.unlockRSSIMenu)
             }
             Text(t("panel_signal_hint")).font(.caption).foregroundColor(.secondary)
@@ -257,6 +263,14 @@ private struct StatusPanel: View {
         }
         .buttonStyle(.plain)
         .help(t("panel_choose"))
+        if let id = app.monitoredIDs.first, let pair = ble.thresholds[id.uuidString] {
+            HStack {
+                Text(t("threshold_custom")).font(.caption.weight(.medium))
+                Spacer()
+                thresholdSummary(pair)
+            }
+            .padding(.bottom, 8)
+        }
         if let reading = model.signal.reading {
             Divider()
             HStack {
@@ -273,8 +287,21 @@ private struct StatusPanel: View {
         }
     }
 
+    private func thresholdSummary(_ pair: DeviceThresholds) -> some View {
+        let lock = ble.lockRSSI == ble.LOCK_DISABLED ? t("panel_off") : "\(pair.lock) dBm"
+        let title = app.showsWakeOnly ? t("panel_wake") : t("threshold_unlock")
+        let off = ble.unlockRSSI == ble.UNLOCK_DISABLED || app.wakeOnlyDisabled
+        let unlock = off ? t("panel_off") : "\(pair.unlock) dBm"
+        return HStack(spacing: 12) {
+            Label(lock, systemImage: "lock").accessibilityLabel(t("threshold_lock") + " " + lock)
+            Label(unlock, systemImage: app.showsWakeOnly ? "sun.max" : "lock.open")
+                .accessibilityLabel(title + " " + unlock)
+        }.font(.caption.monospacedDigit()).foregroundColor(.secondary)
+    }
+
     private func groupStatus(_ rule: DeviceRule) -> some View {
         let ids = app.monitoredIDs
+        let custom = !ble.thresholds.isEmpty
         return VStack(alignment: .leading, spacing: 8) {
             Text(rule.summary(all: t("rule_and"), any: t("rule_or")) { id in
                 UUID(uuidString: id).map(app.displayName) ?? t("rule_unnamed")
@@ -283,23 +310,32 @@ private struct StatusPanel: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(ids, id: \.self) { id in
-                        HStack(spacing: 7) {
-                            Text(app.displayName(id)).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: 0)
-                            if let value = ble.reading(for: id) {
-                                Text(verbatim: "\(value) dBm").monospacedDigit().foregroundColor(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 7) {
+                                Text(app.displayName(id)).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 0)
+                                if let value = ble.reading(for: id) {
+                                    Text(verbatim: "\(value) dBm").monospacedDigit().foregroundColor(.secondary)
+                                }
+                                switch ble.state(for: id) {
+                                case .near: badge(t("panel_nearby"), .green)
+                                case .away: badge(ble.reading(for: id) == nil ? t("not_detected") : t("panel_away"), .orange)
+                                case .unknown: badge(t("panel_waiting"), .secondary)
+                                }
                             }
-                            switch ble.state(for: id) {
-                            case .near: badge(t("panel_nearby"), .green)
-                            case .away: badge(ble.reading(for: id) == nil ? t("not_detected") : t("panel_away"), .orange)
-                            case .unknown: badge(t("panel_waiting"), .secondary)
+                            if custom {
+                                if let pair = ble.thresholds[id.uuidString] {
+                                    thresholdSummary(pair).help(t("threshold_custom"))
+                                } else {
+                                    Text(t("threshold_defaults")).font(.caption).foregroundColor(.secondary)
+                                }
                             }
                         }
-                        .frame(height: 32)
+                        .frame(height: custom ? 48 : 32)
                     }
                 }
             }
-            .frame(height: CGFloat(min(ids.count, 5)) * 32)
+            .frame(height: custom ? CGFloat(min(ids.count, 3)) * 48 : CGFloat(min(ids.count, 5)) * 32)
         }
         .padding(.vertical, 8)
     }

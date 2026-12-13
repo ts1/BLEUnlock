@@ -171,16 +171,26 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     weak var delegate: BLEDelegate?
     private(set) var scanMode = false
     private(set) var rule: DeviceRule?
+    private(set) var thresholds: [String: DeviceThresholds] = [:]
     private(set) var state: ProximityState = .unknown
     var presence: Bool { state == .near }
     private var monitors: [UUID: DeviceMonitor] = [:]
     private var suspended = false
     private var lastDecision: ProximityState = .unknown
-    var lockRSSI = -80 {
-        didSet { if lockRSSI != oldValue { refreshMeasurements() } }
+    var lockRSSI = DeviceThresholds.defaults.lock {
+        didSet {
+            guard oldValue != lockRSSI else { return }
+            if oldValue == LOCK_DISABLED { lastDecision = .unknown }
+            let modeChanged = oldValue == LOCK_DISABLED || lockRSSI == LOCK_DISABLED
+            refreshMeasurements { modeChanged || thresholds[$0] == nil }
+        }
     }
-    var unlockRSSI = -60 {
-        didSet { if unlockRSSI != oldValue { refreshMeasurements() } }
+    var unlockRSSI = DeviceThresholds.defaults.unlock {
+        didSet {
+            guard oldValue != unlockRSSI else { return }
+            let modeChanged = oldValue == UNLOCK_DISABLED || unlockRSSI == UNLOCK_DISABLED
+            refreshMeasurements { modeChanged || thresholds[$0] == nil }
+        }
     }
     var proximityTimeout = 5.0 {
         didSet { if proximityTimeout != oldValue { refreshMeasurements() } }
@@ -245,13 +255,25 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         delegate?.readingsChanged()
     }
 
-    func startMonitoring(_ newRule: DeviceRule?) {
-        let ids = newRule?.identifiers ?? []
-        let valid = newRule?.isValid == true && ids.allSatisfy { id in
-            UUID(uuidString: id)?.uuidString == id
+    func startMonitoring(_ newRule: DeviceRule?, thresholds: [String: DeviceThresholds] = [:]) {
+        let ids = Set(newRule?.identifiers ?? [])
+        guard let newRule = newRule, newRule.isValid,
+              ids.allSatisfy({ UUID(uuidString: $0)?.uuidString == $0 }),
+              thresholds.allSatisfy({ ids.contains($0.key) && $0.value.isValid }) else {
+            rule = nil
+            self.thresholds = [:]
+            resetMonitoring()
+            return
         }
-        rule = valid ? newRule : nil
-        resetMonitoring()
+
+        let previous = self.thresholds
+        self.thresholds = thresholds
+        if rule == newRule {
+            refreshMeasurements { previous[$0] != thresholds[$0] }
+        } else {
+            rule = newRule
+            resetMonitoring()
+        }
     }
 
     func suspendMonitoring() {
@@ -297,31 +319,36 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         delegate?.readingsChanged()
     }
 
-    private func refreshMeasurements() {
-        guard !monitors.isEmpty else { return }
-        // Retain the transports and the last departure, but never grant proximity
-        // using evidence collected under the old thresholds or deadlines.
-        state = .unknown
-        for monitor in monitors.values {
+    private func refreshMeasurements(where changed: (String) -> Bool = { _ in true }) {
+        let affected = monitors.values.filter { changed($0.id.uuidString) }
+        guard !affected.isEmpty else { return }
+        // Revoke only affected evidence. An unchanged OR branch can still
+        // satisfy the rule, and unrelated signal deadlines must not move.
+        for monitor in affected {
             monitor.state = .unknown
             monitor.clearMeasurements()
             resetSignalTimer(monitor)
         }
-        delegate?.presenceUncertain()
+        state = evaluatedState()
+        if state == .unknown { delegate?.presenceUncertain() }
         delegate?.readingsChanged()
         guard centralMgr.state == .poweredOn else { return }
-        for monitor in monitors.values where monitor.activeModeTimer != nil {
+        for monitor in affected where monitor.activeModeTimer != nil {
             if let peripheral = monitor.peripheral, peripheral.state == .connected {
                 peripheral.readRSSI()
             }
         }
     }
 
-    private func publish(_ reason: String) {
-        guard let rule = rule else { return }
+    private func evaluatedState() -> ProximityState {
+        guard let rule = rule else { return .unknown }
         var states: [String: ProximityState] = [:]
         for (id, monitor) in monitors { states[id.uuidString] = monitor.state }
-        let next = rule.evaluate(states)
+        return rule.evaluate(states)
+    }
+
+    private func publish(_ reason: String) {
+        let next = evaluatedState()
         let previous = state
         state = next
         delegate?.readingsChanged()
@@ -342,24 +369,36 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             guard let self = self, let monitor = monitor, monitor.signalTimer === timer else { return }
             monitor.signalTimer = nil
             monitor.clearMeasurements()
-            monitor.state = .away
+            monitor.state = self.effectiveThresholds(for: monitor.id) == nil ? .unknown : .away
             self.publish("lost")
         }
         monitor.signalTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    private func effectiveThresholds(for id: UUID) -> DeviceThresholds? {
+        guard lockRSSI != LOCK_DISABLED || unlockRSSI != UNLOCK_DISABLED else { return nil }
+        let custom = thresholds[id.uuidString]
+        let lock = custom?.lock ?? lockRSSI
+        let unlock = custom?.unlock ?? unlockRSSI
+        // Global switches govern every device. A single enabled action uses
+        // its own threshold in both directions, including custom thresholds.
+        let limits = DeviceThresholds(lock: lockRSSI == LOCK_DISABLED ? unlock : lock,
+                                      unlock: unlockRSSI == UNLOCK_DISABLED ? lock : unlock)
+        return limits.isValid ? limits : nil
+    }
+
     private func record(_ rssi: Int, for monitor: DeviceMonitor) {
-        let nearThreshold = unlockRSSI == UNLOCK_DISABLED ? lockRSSI : unlockRSSI
-        let awayThreshold = lockRSSI == LOCK_DISABLED ? unlockRSSI : lockRSSI
-        if monitor.state != .near && rssi >= nearThreshold {
+        let limits = effectiveThresholds(for: monitor.id)
+        if let limits = limits, monitor.state != .near && rssi >= limits.unlock {
             monitor.state = .near
             monitor.clearMeasurements()
         }
         if monitor.samples.count >= 5 { monitor.samples.removeFirst() }
         monitor.samples.append(rssi)
         // An initial value in the hysteresis band authorizes neither action.
-        if let average = monitor.reading, average >= awayThreshold {
+        let belowLock = limits.map { (monitor.reading ?? rssi) < $0.lock } ?? false
+        if !belowLock {
             monitor.proximityTimer?.invalidate()
             monitor.proximityTimer = nil
         } else if monitor.state != .away && monitor.proximityTimer == nil {

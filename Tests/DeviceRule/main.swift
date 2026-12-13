@@ -4,6 +4,17 @@ func check(_ condition: Bool, _ message: String) {
     checks += 1
 }
 
+check(DeviceThresholds.defaults == DeviceThresholds(lock: -80, unlock: -60), "Shared defaults for editor and monitor")
+check(DeviceThresholds.defaults.isValid, "Defaults must be selectable")
+check(DeviceThresholds.range == -95 ... -30, "Exclude disabled sentinels from per-device thresholds")
+for (lock, unlock) in [(-95, -95), (-95, -30), (-30, -30), (-81, -67), (-72, -71)] {
+    check(DeviceThresholds(lock: lock, unlock: unlock).isValid, "Valid integer threshold pair")
+}
+for (lock, unlock) in [(-96, -80), (-70, -29), (-29, -29), (-96, -96), (-60, -61),
+                       (-100, -65), (-70, 1), (Int.min, Int.max)] {
+    check(!DeviceThresholds(lock: lock, unlock: unlock).isValid, "Reject reversed or out-of-range thresholds")
+}
+
 let watch = DeviceRule.device("w")
 let phone = DeviceRule.device("p")
 let buds = DeviceRule.device("b")

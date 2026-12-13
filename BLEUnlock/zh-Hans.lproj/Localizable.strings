@@ -78,3 +78,12 @@
 "rule_group" = "组";
 "rule_no_devices" = "附近未找到其他设备。";
 "rule_unnamed" = "未命名设备";
+
+"threshold_custom" = "自定义阈值";
+"threshold_defaults" = "默认阈值";
+"threshold_lock" = "锁定";
+"threshold_unlock" = "解锁";
+"threshold_reset" = "恢复默认值";
+"threshold_help" = "调整任一数值后，两个阈值都会单独为这台设备保存。";
+"threshold_disabled" = "在通用设置中关闭的操作，即使设置了自定义阈值也会保持关闭。";
+"threshold_global" = "通用设置";

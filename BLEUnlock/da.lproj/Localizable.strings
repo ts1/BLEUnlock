@@ -78,3 +78,12 @@
 "rule_group" = "Gruppe";
 "rule_no_devices" = "Ingen andre enheder fundet i nærheden.";
 "rule_unnamed" = "Enhed uden navn";
+
+"threshold_custom" = "Egne grænser";
+"threshold_defaults" = "Standardgrænser";
+"threshold_lock" = "Lås";
+"threshold_unlock" = "Lås op";
+"threshold_reset" = "Brug standarder";
+"threshold_help" = "Når du ændrer én værdi, gemmes begge grænser for denne enhed.";
+"threshold_disabled" = "Handlinger, der er slået fra i de generelle indstillinger, forbliver slået fra med egne grænser.";
+"threshold_global" = "Generelle indstillinger";

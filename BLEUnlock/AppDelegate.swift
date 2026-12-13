@@ -443,7 +443,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         guard let uuid = deviceDict.first(where: { $0.value === item })?.key else { return }
         let id = uuid.uuidString
         let names = ble.devices[uuid].map { [id: $0.description] } ?? [:]
-        saveDeviceRule(.device(id), names: names)
+        // Re-selecting the same device must not erase its calibration.
+        let thresholds = ble.thresholds.filter { $0.key == id }
+        saveDeviceRule(.device(id), names: names, thresholds: thresholds)
     }
 
     func loadDeviceRule() {
@@ -456,12 +458,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
     }
 
     @discardableResult
-    func saveDeviceRule(_ rule: DeviceRule, names: [String: String]) -> Bool {
-        let value = DeviceRuleStore.Configuration(rule: rule, names: names)
+    func saveDeviceRule(_ rule: DeviceRule, names: [String: String],
+                        thresholds: [String: DeviceThresholds]) -> Bool {
+        let value = DeviceRuleStore.Configuration(rule: rule, names: names, thresholds: thresholds)
         do {
             try DeviceRuleStore.save(value, to: prefs)
             let saved = try DeviceRuleStore.load(from: prefs)
-            guard saved?.rule == rule else { throw CocoaError(.fileWriteUnknown) }
+            guard saved?.rule == rule, saved?.thresholds == thresholds else {
+                throw CocoaError(.fileWriteUnknown)
+            }
             invalidRule = false
             applyDeviceRule(saved)
             return true
@@ -473,10 +478,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
 
     func applyDeviceRule(_ config: DeviceRuleStore.Configuration?) {
         ruleNames = config?.names ?? [:]
-        if ble.rule != config?.rule {
+        let thresholds = config?.thresholds ?? [:]
+        if ble.rule != config?.rule || ble.thresholds != thresholds {
             cancelWakeAttempts()
             lastRSSI = nil
-            ble.startMonitoring(config?.rule)
+            ble.startMonitoring(config?.rule, thresholds: thresholds)
         }
         let ids = monitoredIDs
         for (id, item) in deviceDict { item.state = ids.contains(id) ? .on : .off }

@@ -18,7 +18,7 @@ extension AppDelegate {
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.delegate = editor
-        window.setContentSize(NSSize(width: 620, height: 540))
+        window.setContentSize(NSSize(width: 670, height: 630))
         window.center()
         ruleWindow = window
         ruleEditorChanged = { [weak editor] in editor?.refresh() }
@@ -31,11 +31,13 @@ private final class RuleEditorModel: NSObject, ObservableObject, NSWindowDelegat
     unowned let app: AppDelegate
     @Published var draft: DeviceRule
     @Published var names: [String: String]
+    @Published var thresholds: [String: DeviceThresholds]
     @Published var discovered: [UUID] = []
     private var choosing = false
 
     init(app: AppDelegate) {
         self.app = app
+        thresholds = app.ble.thresholds
         var initialNames = app.ruleNames
         for uuid in app.monitoredIDs where initialNames[uuid.uuidString] == nil {
             initialNames[uuid.uuidString] = app.ble.name(for: uuid)
@@ -85,6 +87,12 @@ private final class RuleEditorModel: NSObject, ObservableObject, NSWindowDelegat
         return app.displayName(uuid)
     }
 
+    var defaults: DeviceThresholds {
+        let ble = app.ble
+        return DeviceThresholds.editorDefaults(lock: ble.lockRSSI == ble.LOCK_DISABLED ? nil : ble.lockRSSI,
+                                               unlock: ble.unlockRSSI == ble.UNLOCK_DISABLED ? nil : ble.unlockRSSI)
+    }
+
     var validationMessage: String? {
         let ids = draft.identifiers
         if Set(ids).count != ids.count { return t("rule_duplicate") }
@@ -101,7 +109,11 @@ private final class RuleEditorModel: NSObject, ObservableObject, NSWindowDelegat
                 savedNames[id] = names[id] ?? app.ble.name(for: uuid)
             }
         }
-        if app.saveDeviceRule(rule, names: savedNames) { app.ruleWindow?.close() }
+        let kept = Set(ids)
+        let savedThresholds = thresholds.filter { kept.contains($0.key) }
+        if app.saveDeviceRule(rule, names: savedNames, thresholds: savedThresholds) {
+            app.ruleWindow?.close()
+        }
     }
 }
 
@@ -122,6 +134,12 @@ private struct RuleEditor: View {
                         .lineLimit(3).help(preview).textSelection(.enabled)
                 }
                 Text(t("rule_hint")).font(.callout).foregroundColor(.secondary)
+                if model.app.ble.lockRSSI == model.app.ble.LOCK_DISABLED ||
+                    model.app.ble.unlockRSSI == model.app.ble.UNLOCK_DISABLED || model.app.wakeOnlyDisabled {
+                    Label(t("threshold_disabled"), systemImage: "info.circle")
+                        .font(.callout).foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(18)
             Divider()
@@ -135,6 +153,9 @@ private struct RuleEditor: View {
             HStack(spacing: 10) {
                 if model.app.invalidRule {
                     Text(t("rule_invalid")).font(.caption).foregroundColor(.orange)
+                } else {
+                    Text(t("threshold_help")).font(.callout).foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 Button(t("cancel")) { model.app.ruleWindow?.close() }.keyboardShortcut(.cancelAction)
@@ -143,7 +164,7 @@ private struct RuleEditor: View {
             }
             .padding(16)
         }
-        .frame(minWidth: 540, minHeight: 400)
+        .frame(minWidth: 590, minHeight: 400)
     }
 }
 
@@ -234,19 +255,23 @@ private struct RuleGroup: View {
     }
 
     private func deviceRow(_ id: String, remove: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "antenna.radiowaves.left.and.right").foregroundColor(.secondary)
-            TextField(model.name(id), text: Binding(
-                get: { model.names[id] ?? "" }, set: { model.names[id] = $0 }
-            )).accessibilityLabel(t("device"))
-            if let uuid = UUID(uuidString: id) {
-                Text(verbatim: String(uuid.uuidString.suffix(4))).font(.caption.monospaced())
-                    .foregroundColor(.secondary)
-                if let value = model.app.ble.reading(for: uuid) ?? model.app.ble.devices[uuid]?.rssi {
-                    Text(verbatim: "\(value) dBm").font(.callout.monospacedDigit()).fixedSize()
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 10) {
+                Image(systemName: "antenna.radiowaves.left.and.right").foregroundColor(.secondary)
+                TextField(model.name(id), text: Binding(
+                    get: { model.names[id] ?? "" }, set: { model.names[id] = $0 }
+                )).accessibilityLabel(t("device"))
+                if let uuid = UUID(uuidString: id) {
+                    Text(verbatim: String(uuid.uuidString.suffix(4))).font(.caption.monospaced())
+                        .foregroundColor(.secondary)
+                    if let value = model.app.ble.reading(for: uuid) ?? model.app.ble.devices[uuid]?.rssi {
+                        Text(verbatim: "\(value) dBm").font(.callout.monospacedDigit()).fixedSize()
+                    }
                 }
+                removeButton(remove)
             }
-            removeButton(remove)
+            ThresholdControls(model: model, id: id)
+                .padding(.leading, 24)
         }
         .padding(.vertical, 3)
     }
@@ -256,6 +281,65 @@ private struct RuleGroup: View {
             Image(systemName: "minus.circle").foregroundColor(.secondary)
         }
         .buttonStyle(.plain).help(t("rule_remove")).accessibilityLabel(t("rule_remove"))
+    }
+}
+
+@available(macOS 12, *)
+private struct ThresholdControls: View {
+    @ObservedObject var model: RuleEditorModel
+    let id: String
+
+    private var pair: DeviceThresholds { model.thresholds[id] ?? model.defaults }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            control(lock: true)
+            control(lock: false)
+            Spacer(minLength: 0)
+            if model.thresholds[id] == nil {
+                Text(t("threshold_defaults")).font(.caption).foregroundColor(.secondary)
+            } else {
+                Button { model.thresholds[id] = nil } label: {
+                    Label(t("threshold_reset"), systemImage: "arrow.counterclockwise")
+                }
+                .font(.callout).buttonStyle(.link)
+                .help(t("threshold_reset"))
+            }
+        }
+    }
+
+    private func control(lock: Bool) -> some View {
+        let wakeOnly = model.app.showsWakeOnly
+        let title = lock ? t("threshold_lock") : t(wakeOnly ? "panel_wake" : "threshold_unlock")
+        let icon = lock ? "lock" : (wakeOnly ? "sun.max" : "lock.open")
+        let ble = model.app.ble
+        let off = lock ? ble.lockRSSI == ble.LOCK_DISABLED
+            : ble.unlockRSSI == ble.UNLOCK_DISABLED || model.app.wakeOnlyDisabled
+        let range = DeviceThresholds.range
+        let bounds = lock ? range.lowerBound...pair.unlock : pair.lock...range.upperBound
+        let value = Binding<Int>(
+            get: { lock ? pair.lock : pair.unlock },
+            set: { newValue in
+                let edited = DeviceThresholds(lock: lock ? newValue : pair.lock,
+                                              unlock: lock ? pair.unlock : newValue)
+                if edited.isValid && newValue != (lock ? pair.lock : pair.unlock) {
+                    model.thresholds[id] = edited
+                }
+            })
+        return HStack(spacing: 5) {
+            Image(systemName: icon)
+                .foregroundColor(off ? Color.orange : .secondary).accessibilityHidden(true)
+            Text(title).font(.callout).fixedSize()
+            Picker(title, selection: value) {
+                ForEach(DeviceThresholds.presets(in: bounds, current: value.wrappedValue), id: \.self) {
+                    Text(verbatim: "\($0) dBm").tag($0)
+                }
+            }
+            .labelsHidden().frame(width: 92).monospacedDigit()
+            Stepper(title, value: value, in: bounds).labelsHidden().fixedSize()
+        }
+        .controlSize(.small)
+        .help(off ? t("threshold_disabled") : title)
     }
 }
 

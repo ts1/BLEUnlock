@@ -61,7 +61,7 @@ scan results. Scanning for other devices stops when you close the list.
 On macOS 12 and later, the panel groups controls into three tabs.
 
 - **Status** shows the selected device, live signal and proximity state. Click **Auto-lock**
-  or **Auto-unlock** to change its threshold. The meter shows signal strength from
+  or **Auto-unlock** to change the default threshold. The meter shows signal strength from
   −100 to −30 dBm. A reading of −50 dBm is stronger than −80 dBm.
 - **Behavior** controls the lock delay, signal timeout, wake options, playback and display.
   With **Wake without Unlocking** enabled, the second threshold is labeled **Wake only**.
@@ -82,8 +82,8 @@ easy to read. Each device can appear once.
   then click **Add group**. Inside the group, choose **At least one** and add the
   phone and headphones. Check the summary and click **Save**.
 
-**Status** shows the rule result and each device's signal. The same thresholds and
-timings apply separately to each device. A weak signal starts that device's lock delay.
+**Status** shows the rule result and each device's signal. The lock delay and timeout
+are shared settings, with a separate timer for each device. A weak signal starts that device's lock delay.
 A missing signal counts as away after its timeout. A pending result cannot unlock the Mac.
 When the rule becomes false, normal auto-lock settings apply. When it becomes true,
 normal wake and unlock settings apply. **Lock Screen Now** still requires the rule
@@ -92,6 +92,21 @@ to become false and then true before it can unlock automatically.
 To return to a single device, remove the extra devices and empty groups, then save.
 **Cancel** discards edits. If a saved rule cannot be read, open the editor and save a
 new one to resume monitoring.
+
+#### Tuning each device
+
+In **Status → Edit rule…**, check the signal next to each device at your desk and
+again where you want the Mac to lock. A watch and a phone can report different
+strengths at the same distance. Choose **Lock** and **Unlock** for each device
+between −95 and −30 dBm. Use the arrows for 1 dBm steps. For example, with **Lock**
+at −80 and **Unlock** at −60, the average must stay below −80 for the lock delay
+to mark that device away. A reading of −60 or stronger marks it nearby.
+Choose an unlock threshold at least as high as the lock threshold.
+
+Changing either value and clicking **Save** stores both values for that device.
+Other devices keep their settings. **Use defaults** followed by **Save** makes
+the device follow the general settings again. Disabling an action globally keeps
+it off for every device, including devices with custom thresholds.
 
 ## Options
 

@@ -78,3 +78,12 @@
 "rule_group" = "Grup";
 "rule_no_devices" = "Yakında başka cihaz bulunamadı.";
 "rule_unnamed" = "İsimsiz cihaz";
+
+"threshold_custom" = "Özel eşikler";
+"threshold_defaults" = "Varsayılan eşikler";
+"threshold_lock" = "Kilitle";
+"threshold_unlock" = "Kilidi aç";
+"threshold_reset" = "Varsayılana dön";
+"threshold_help" = "Bir değeri değiştirdiğinizde iki eşik de bu cihaza özel olur.";
+"threshold_disabled" = "Genel ayarda kapalı olan işlemler özel eşiklerle de kapalı kalır.";
+"threshold_global" = "Genel ayarlar";

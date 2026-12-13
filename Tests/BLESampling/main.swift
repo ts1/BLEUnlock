@@ -123,12 +123,12 @@ final class Fixture: BLEDelegate {
     var picker: [UUID] = []
     var clock: RunLoop { .main }
 
-    init(_ rule: DeviceRule?, passive: Bool = false) {
+    init(_ rule: DeviceRule?, passive: Bool = false, thresholds: [String: DeviceThresholds] = [:]) {
         clock.systemUptime = 0
         clock.timers.removeAll()
         ble.delegate = self
         ble.setPassiveMode(passive)
-        ble.startMonitoring(rule)
+        ble.startMonitoring(rule, thresholds: thresholds)
     }
 
     func readingsChanged() {}
@@ -484,6 +484,173 @@ do {
     f.ble.startScanning()
     f.ble.centralManager(f.manager, didDiscover: item, advertisementData: [CBAdvertisementDataLocalNameKey: "Headphones"], rssi: -45)
     check(f.ble.name(for: item.identifier) == "Headphones", "picker can use the advertised local name")
+}
+
+do {
+    let watch = CBPeripheral(), phone = CBPeripheral(), headphones = CBPeripheral()
+    let rule = DeviceRule.all([watch.rule, .any([phone.rule, headphones.rule])])
+    let settings = [
+        watch.identifier.uuidString: DeviceThresholds(lock: -85, unlock: -70),
+        phone.identifier.uuidString: DeviceThresholds(lock: -60, unlock: -45),
+    ]
+    let f = Fixture(rule, passive: true, thresholds: settings)
+    for device in [watch, phone, headphones] { f.advertise(device, -65) }
+    f.clock.advance(5)
+    check(f.ble.state(for: watch.identifier) == .near && f.ble.state(for: phone.identifier) == .away,
+          "the same signal can mean near for the watch and away for the phone")
+    check(f.ble.state(for: headphones.identifier) == .unknown && f.events.isEmpty,
+          "headphones inherit the global hysteresis band")
+    f.advertise(phone, -45)
+    check(f.events == ["close"], "a custom unlock threshold is inclusive")
+    f.advertise(headphones, -60)
+    for _ in 0..<5 { f.advertise(phone, -65) }
+    f.clock.advance(5)
+    check(f.ble.state(for: phone.identifier) == .away && f.events == ["close"],
+          "an inherited alternative keeps the nested rule satisfied")
+    for _ in 0..<5 { f.advertise(watch, -85) }
+    f.clock.advance(5)
+    check(f.ble.presence, "a custom lock threshold is not crossed at equality")
+    for _ in 0..<5 { f.advertise(watch, -86) }
+    f.clock.advance(5)
+    check(f.events == ["close", "away"], "the required custom device controls departure")
+}
+
+do {
+    let a = CBPeripheral(), b = CBPeripheral()
+    let rule = DeviceRule.all([a.rule, b.rule])
+    let f = Fixture(rule)
+    for device in [a, b] {
+        f.advertise(device, -55)
+        f.connected(device)
+    }
+    let settings = [a.identifier.uuidString: DeviceThresholds(lock: -70, unlock: -40)]
+    let prior = f.uncertain
+    f.ble.startMonitoring(rule, thresholds: settings)
+    check(f.ble.state == .unknown && f.uncertain == prior + 1, "an edited requirement revokes stale authorization")
+    check(f.ble.reading(for: a.identifier) == nil && f.ble.reading(for: b.identifier) == -55,
+          "only the edited device loses its old average")
+    check(a.reads == 2 && b.reads == 1 && f.clock.pollingCount == 2 && f.manager.cancellations.isEmpty,
+          "only the edited device is sampled immediately and both connections survive")
+    f.sample(a, -55)
+    check(!f.ble.presence && f.events == ["close"], "the former global threshold cannot authorize an edited device")
+    f.sample(a, -40)
+    check(f.ble.presence && f.events == ["close", "close"], "new evidence can restore a revoked authorization")
+    f.ble.startMonitoring(rule, thresholds: settings)
+    check(f.ble.presence && f.uncertain == prior + 1 && a.reads == 2 && b.reads == 1,
+          "saving identical thresholds preserves the existing decision")
+    f.ble.startMonitoring(rule)
+    check(f.ble.thresholds.isEmpty && !f.ble.presence && a.reads == 3 && b.reads == 1,
+          "removing a custom threshold requires one new reading")
+    f.sample(a, -55)
+    check(f.ble.presence, "removal restores global thresholds")
+}
+
+do {
+    let a = CBPeripheral(), b = CBPeripheral()
+    let rule = DeviceRule.any([a.rule, b.rule])
+    let f = Fixture(rule, passive: true)
+    f.advertise(a, -40)
+    f.advertise(b, -40)
+    let prior = f.uncertain
+    f.clock.advance(45)
+    f.ble.startMonitoring(rule, thresholds: [a.identifier.uuidString: DeviceThresholds(lock: -65, unlock: -35)])
+    check(f.ble.presence && f.uncertain == prior && f.events == ["close"],
+          "an unchanged OR alternative does not revoke or repeat the arrival")
+    f.advertise(a, -55)
+    f.clock.advance(15)
+    check(f.ble.state(for: b.identifier) == .away && f.ble.state == .unknown,
+          "editing a different device cannot extend a silent peer's signal deadline")
+    f.clock.advance(45)
+    check(f.events == ["close", "lost"], "each device keeps its own expiry after a partial edit")
+}
+
+do {
+    let a = CBPeripheral(), b = CBPeripheral()
+    let rule = DeviceRule.all([a.rule, b.rule])
+    let f = Fixture(rule, passive: true)
+    f.advertise(a, -55)
+    f.advertise(b, -90)
+    f.clock.advance(4)
+    f.ble.startMonitoring(rule, thresholds: [a.identifier.uuidString: DeviceThresholds(lock: -90, unlock: -70)])
+    f.clock.advance(1)
+    check(f.ble.state(for: b.identifier) == .away && f.events == ["away"],
+          "a peer's pending lock delay also survives a threshold edit")
+    f.ble.startMonitoring(rule, thresholds: [b.identifier.uuidString: DeviceThresholds(lock: -75, unlock: -50)])
+    f.advertise(b, -90)
+    f.clock.advance(5)
+    check(f.ble.state == .away && f.events == ["away"], "edits while away do not replay a departure")
+}
+
+do {
+    let a = CBPeripheral(), b = CBPeripheral()
+    let rule = DeviceRule.any([a.rule, b.rule])
+    let settings = [a.identifier.uuidString: DeviceThresholds(lock: -85, unlock: -70)]
+    let f = Fixture(rule, thresholds: settings)
+    f.advertise(a, -65)
+    f.connected(a)
+    f.advertise(b, -55)
+    f.connected(b)
+    f.ble.unlockRSSI = -50
+    check(f.ble.reading(for: a.identifier) == -65 && f.ble.reading(for: b.identifier) == nil,
+          "a numeric global unlock edit only invalidates inherited readings")
+    f.sample(b, -50)
+    f.ble.lockRSSI = -75
+    check(a.reads == 1 && b.reads == 3 && f.ble.presence && f.events == ["close"],
+          "numeric global edits leave custom devices and their active OR decision untouched")
+    f.ble.unlockRSSI = f.ble.UNLOCK_DISABLED
+    check(a.reads == 2 && b.reads == 4 && f.ble.state == .unknown,
+          "a global enablement change invalidates every affected device")
+    f.sample(a, -85)
+    check(f.ble.presence, "lock-only mode uses the custom lock value for arrival")
+    f.ble.lockRSSI = f.ble.LOCK_DISABLED
+    let prior = f.events
+    f.sample(a, -35)
+    check(f.ble.state == .unknown && f.ble.reading(for: a.identifier) == -35,
+          "custom settings cannot activate either disabled action")
+    f.clock.advance(60)
+    check(f.events == prior && f.ble.state == .unknown, "fully disabled actions ignore departures and signal loss")
+    f.ble.unlockRSSI = -50
+    f.advertise(a, -70)
+    check(f.ble.presence, "unlock-only mode uses the device's custom unlock value")
+    for _ in 0..<5 { f.advertise(a, -75) }
+    f.clock.advance(5)
+    check(f.ble.state(for: a.identifier) == .away, "unlock-only mode uses its threshold in both directions")
+    f.ble.lockRSSI = -80
+    check(f.ble.state(for: a.identifier) == .unknown && f.ble.reading(for: a.identifier) == nil,
+          "resuming normal mode after a disabled action requires a fresh sample")
+}
+
+do {
+    let a = CBPeripheral()
+    let settings = [a.identifier.uuidString: DeviceThresholds(lock: -70, unlock: -40)]
+    let f = Fixture(a.rule, passive: true, thresholds: settings)
+    f.advertise(a, -39)
+    f.ble.suspendMonitoring()
+    f.ble.resumeMonitoring()
+    f.advertise(a, -55)
+    check(f.ble.thresholds == settings && !f.ble.presence, "wake preserves custom thresholds, not authorization")
+    f.advertise(a, -39)
+    check(f.ble.presence, "a fresh post-wake reading reaches the custom threshold")
+    f.ble.startMonitoring(nil)
+    check(f.ble.thresholds.isEmpty && !f.ble.presence, "stopping monitoring removes overrides")
+}
+
+do {
+    let a = CBPeripheral(), b = CBPeripheral()
+    let rule = DeviceRule.any([a.rule, b.rule])
+    for settings in [
+        [b.identifier.uuidString: DeviceThresholds(lock: -40, unlock: -60)],
+        [b.identifier.uuidString: DeviceThresholds(lock: -100, unlock: -60)],
+        [b.identifier.uuidString: DeviceThresholds(lock: -70, unlock: 1)],
+        [UUID().uuidString: DeviceThresholds.defaults],
+    ] {
+        let f = Fixture(rule, passive: true)
+        f.advertise(a, -45)
+        f.ble.startMonitoring(rule, thresholds: settings)
+        f.advertise(a, -40)
+        check(f.ble.rule == nil && f.ble.thresholds.isEmpty && !f.ble.presence && f.events == ["close"],
+              "malformed overrides anywhere in the configuration revoke the entire OR rule")
+    }
 }
 
 print("BLESampling: \(checks) checks passed (production monitor, simulated radio and clock)")

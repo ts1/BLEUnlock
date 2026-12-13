@@ -78,3 +78,12 @@
 "rule_group" = "グループ";
 "rule_no_devices" = "近くにほかのデバイスが見つかりません。";
 "rule_unnamed" = "名前のないデバイス";
+
+"threshold_custom" = "個別のしきい値";
+"threshold_defaults" = "既定のしきい値";
+"threshold_lock" = "ロック";
+"threshold_unlock" = "ロック解除";
+"threshold_reset" = "既定値に戻す";
+"threshold_help" = "片方の値を変更すると、両方のしきい値がこのデバイス用に保存されます。";
+"threshold_disabled" = "一般設定でオフにした操作は、個別のしきい値を設定してもオフのままです。";
+"threshold_global" = "一般設定";
