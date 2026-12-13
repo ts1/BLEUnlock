@@ -55,9 +55,20 @@ Notification | (Optional) BLEUnlock shows a message on the lock screen when it l
 Then it asks your login password to unlock the lock screen.
 It will be stored safely in Keychain. 
 
-Finally, from the menu bar icon, select *Device*.
-It starts scanning nearby BLE devices.
-Select your device, and you're done!
+Click the menu bar icon and select **Status → Device**. Choose your device from the
+scan results. Scanning for other devices stops when you close the list.
+
+On macOS 12 and later, the panel groups controls into three tabs.
+
+- **Status** shows the selected device, live signal and proximity state. Click **Auto-lock**
+  or **Auto-unlock** to change its threshold. The meter shows signal strength from
+  −100 to −30 dBm. A reading of −50 dBm is stronger than −80 dBm.
+- **Behavior** controls the lock delay, signal timeout, wake options, playback and display.
+  With **Wake without Unlocking** enabled, the second threshold is labeled **Wake only**.
+- **Settings** contains passive scanning, the scan filter, launch at login, password and About.
+
+**Lock Screen Now** is available on every tab. Right-click or Control-click the menu
+bar icon to open the classic menu with the option names listed below.
 
 ## Options
 
