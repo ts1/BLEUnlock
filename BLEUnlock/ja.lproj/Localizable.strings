@@ -54,3 +54,27 @@
 "panel_bluetooth" = "Bluetooth を利用できません";
 "panel_waiting" = "信号を待機中";
 "panel_off" = "オフ";
+
+"rule_title" = "近接ルール";
+"rule_edit" = "ルールを編集…";
+"rule_add_device" = "デバイスを追加";
+"rule_add_group" = "グループを追加";
+"rule_remove" = "削除";
+"rule_all" = "すべて（かつ）";
+"rule_any" = "いずれか（または）";
+"rule_and" = "かつ";
+"rule_or" = "または";
+"rule_save" = "保存";
+"rule_empty" = "各グループにデバイスを1台以上追加してください。";
+"rule_duplicate" = "同じデバイスは1回しか使えません。";
+"rule_invalid" = "保存したルールを読み込めないため、自動ロック解除を一時停止しました。新しいルールを保存してください。";
+"rule_preview" = "ルールの概要";
+"rule_match" = "条件を満たしています";
+"rule_miss" = "条件を満たしていません";
+"rule_pending" = "測定待ち";
+"rule_hint" = "「かつ」ではすべてのデバイスが、「または」では少なくとも1台が近くにある必要があります。";
+"rule_devices" = "デバイス";
+"rule_already_added" = "追加済み";
+"rule_group" = "グループ";
+"rule_no_devices" = "近くにほかのデバイスが見つかりません。";
+"rule_unnamed" = "名前のないデバイス";

@@ -22,6 +22,9 @@
 		3DD4B654226C1C3200451B7B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD4B653226C1C3200451B7B /* AppDelegate.swift */; };
 		DDE100000000000000000002 /* StatusPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE100000000000000000012 /* StatusPanel.swift */; };
 		DDE100000000000000000001 /* MenuPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE100000000000000000011 /* MenuPolicy.swift */; };
+		DDE100000000000000000005 /* RuleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE100000000000000000015 /* RuleEditor.swift */; };
+		DDE100000000000000000004 /* DeviceRuleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE100000000000000000014 /* DeviceRuleStore.swift */; };
+		DDE100000000000000000003 /* DeviceRulePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE100000000000000000013 /* DeviceRulePolicy.swift */; };
 		3DD4B659226C1C3400451B7B /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 3DD4B657226C1C3400451B7B /* MainMenu.xib */; };
 		3DD4B664226C1CF000451B7B /* lowlevel.c in Sources */ = {isa = PBXBuildFile; fileRef = 3DD4B663226C1CF000451B7B /* lowlevel.c */; };
 		3DD4B666226C1DF200451B7B /* BLE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD4B665226C1DF200451B7B /* BLE.swift */; };
@@ -72,6 +75,9 @@
 		3DD4B653226C1C3200451B7B /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		DDE100000000000000000012 /* StatusPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusPanel.swift; sourceTree = "<group>"; };
 		DDE100000000000000000011 /* MenuPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPolicy.swift; sourceTree = "<group>"; };
+		DDE100000000000000000015 /* RuleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleEditor.swift; sourceTree = "<group>"; };
+		DDE100000000000000000014 /* DeviceRuleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceRuleStore.swift; sourceTree = "<group>"; };
+		DDE100000000000000000013 /* DeviceRulePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceRulePolicy.swift; sourceTree = "<group>"; };
 		3DD4B658226C1C3400451B7B /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		3DD4B65B226C1C3400451B7B /* BLEUnlock.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BLEUnlock.entitlements; sourceTree = "<group>"; };
 		3DD4B661226C1CEF00451B7B /* BLEUnlock-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BLEUnlock-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -149,6 +155,9 @@
 				3DD4B653226C1C3200451B7B /* AppDelegate.swift */,
 				DDE100000000000000000012 /* StatusPanel.swift */,
 				DDE100000000000000000011 /* MenuPolicy.swift */,
+				DDE100000000000000000015 /* RuleEditor.swift */,
+				DDE100000000000000000014 /* DeviceRuleStore.swift */,
+				DDE100000000000000000013 /* DeviceRulePolicy.swift */,
 				3DC0BC6922728FF1001145EC /* Info.plist */,
 				3DCAAA7C22ADE9830011A2DA /* checkUpdate.swift */,
 				3DD4B662226C1CEF00451B7B /* lowlevel.h */,
@@ -334,6 +343,9 @@
 				3DD4B654226C1C3200451B7B /* AppDelegate.swift in Sources */,
 				DDE100000000000000000002 /* StatusPanel.swift in Sources */,
 				DDE100000000000000000001 /* MenuPolicy.swift in Sources */,
+				DDE100000000000000000005 /* RuleEditor.swift in Sources */,
+				DDE100000000000000000004 /* DeviceRuleStore.swift in Sources */,
+				DDE100000000000000000003 /* DeviceRulePolicy.swift in Sources */,
 				3DD4B666226C1DF200451B7B /* BLE.swift in Sources */,
 				3DD4B664226C1CF000451B7B /* lowlevel.c in Sources */,
 				3DCAAA7D22ADE9830011A2DA /* checkUpdate.swift in Sources */,

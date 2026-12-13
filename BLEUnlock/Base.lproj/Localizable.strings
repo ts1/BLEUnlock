@@ -54,3 +54,27 @@
 "panel_bluetooth" = "Bluetooth unavailable";
 "panel_waiting" = "Waiting for signal";
 "panel_off" = "Off";
+
+"rule_title" = "Proximity rule";
+"rule_edit" = "Edit rule…";
+"rule_add_device" = "Add device";
+"rule_add_group" = "Add group";
+"rule_remove" = "Remove";
+"rule_all" = "All (AND)";
+"rule_any" = "At least one (OR)";
+"rule_and" = "AND";
+"rule_or" = "OR";
+"rule_save" = "Save";
+"rule_empty" = "Add at least one device to each group.";
+"rule_duplicate" = "Each device can only be used once.";
+"rule_invalid" = "The saved rule could not be read. Auto-unlock is paused. Save a new rule.";
+"rule_preview" = "Rule summary";
+"rule_match" = "Rule satisfied";
+"rule_miss" = "Rule not satisfied";
+"rule_pending" = "Waiting for readings";
+"rule_hint" = "AND requires all devices to be nearby. OR requires at least one.";
+"rule_devices" = "Devices";
+"rule_already_added" = "Added";
+"rule_group" = "Group";
+"rule_no_devices" = "No other devices found nearby.";
+"rule_unnamed" = "Unnamed device";

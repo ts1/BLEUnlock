@@ -70,6 +70,29 @@ On macOS 12 and later, the panel groups controls into three tabs.
 **Lock Screen Now** is available on every tab. Right-click or Control-click the menu
 bar icon to open the classic menu with the option names listed below.
 
+### Combining devices on macOS 12 or later
+
+Open **Status → Edit rule…**. Your existing device stays selected until you save a change.
+Use **Add device** to select another nearby device. Edit each name to make the rule
+easy to read. Each device can appear once.
+
+- **All (AND)** requires every member of a group to be nearby.
+- **At least one (OR)** keeps the group nearby while any member is nearby.
+- For **Watch AND (Phone OR Headphones)**, choose **All** at the top, add the watch,
+  then click **Add group**. Inside the group, choose **At least one** and add the
+  phone and headphones. Check the summary and click **Save**.
+
+**Status** shows the rule result and each device's signal. The same thresholds and
+timings apply separately to each device. A weak signal starts that device's lock delay.
+A missing signal counts as away after its timeout. A pending result cannot unlock the Mac.
+When the rule becomes false, normal auto-lock settings apply. When it becomes true,
+normal wake and unlock settings apply. **Lock Screen Now** still requires the rule
+to become false and then true before it can unlock automatically.
+
+To return to a single device, remove the extra devices and empty groups, then save.
+**Cancel** discards edits. If a saved rule cannot be read, open the editor and save a
+new one to resume monitoring.
+
 ## Options
 
 Option | Description
@@ -150,7 +173,9 @@ On locking and unlocking, BLEUnlock runs a script located here:
 ~/Library/Application Scripts/jp.sone.BLEUnlock/event
 ```
 
-An argument is passed depending on the type of event:
+The first argument identifies the event. With one device, the script also receives
+the last RSSI as a second argument when available. Multi-device rules
+send only the event, since each device has its own RSSI.
 
 |Event|Argument|
 |-----|--------|

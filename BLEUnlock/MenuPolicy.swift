@@ -1,22 +1,26 @@
-// The BLE monitor initially assumes presence while it waits for the first sample.
-// Never display that assumption or the script's last known RSSI as a live reading.
+// A fresh reading in the hysteresis band can still be undecided. Never
+// display a cached reading after a signal loss or a radio outage.
 enum PanelSignal: Equatable {
     case unavailable, unconfigured, waiting, lost
-    case nearby(Int), away(Int)
+    case nearby(Int), away(Int), undecided(Int)
 
-    init(powered: Bool, selected: Bool, present: Bool, sample: Int?) {
+    init(powered: Bool, selected: Bool, state: ProximityState, sample: Int?) {
         guard powered else { self = .unavailable; return }
         guard selected else { self = .unconfigured; return }
         guard let sample = sample, sample < 0 else {
-            self = present ? .waiting : .lost
+            self = state == .away ? .lost : .waiting
             return
         }
-        self = present ? .nearby(sample) : .away(sample)
+        switch state {
+        case .near: self = .nearby(sample)
+        case .away: self = .away(sample)
+        case .unknown: self = .undecided(sample)
+        }
     }
 
     var reading: Int? {
         switch self {
-        case .nearby(let value), .away(let value): return value
+        case .nearby(let value), .away(let value), .undecided(let value): return value
         default: return nil
         }
     }

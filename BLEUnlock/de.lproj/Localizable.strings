@@ -54,3 +54,27 @@
 "panel_bluetooth" = "Bluetooth nicht verfügbar";
 "panel_waiting" = "Warte auf Signal";
 "panel_off" = "Aus";
+
+"rule_title" = "Näherungsregel";
+"rule_edit" = "Regel bearbeiten…";
+"rule_add_device" = "Gerät hinzufügen";
+"rule_add_group" = "Gruppe hinzufügen";
+"rule_remove" = "Entfernen";
+"rule_all" = "Alle (UND)";
+"rule_any" = "Mindestens eins (ODER)";
+"rule_and" = "UND";
+"rule_or" = "ODER";
+"rule_save" = "Speichern";
+"rule_empty" = "Füge jeder Gruppe mindestens ein Gerät hinzu.";
+"rule_duplicate" = "Jedes Gerät darf nur einmal vorkommen.";
+"rule_invalid" = "Die gespeicherte Regel ist nicht lesbar. Automatisches Entsperren wurde angehalten. Speichere eine neue Regel.";
+"rule_preview" = "Regelübersicht";
+"rule_match" = "Regel erfüllt";
+"rule_miss" = "Regel nicht erfüllt";
+"rule_pending" = "Warte auf Messwerte";
+"rule_hint" = "Bei UND müssen alle Geräte in der Nähe sein. Bei ODER genügt ein Gerät.";
+"rule_devices" = "Geräte";
+"rule_already_added" = "Hinzugefügt";
+"rule_group" = "Gruppe";
+"rule_no_devices" = "Keine weiteren Geräte in der Nähe gefunden.";
+"rule_unnamed" = "Unbenanntes Gerät";

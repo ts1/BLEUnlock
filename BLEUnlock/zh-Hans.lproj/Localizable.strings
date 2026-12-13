@@ -54,3 +54,27 @@
 "panel_bluetooth" = "蓝牙不可用";
 "panel_waiting" = "正在等待信号";
 "panel_off" = "关闭";
+
+"rule_title" = "接近规则";
+"rule_edit" = "编辑规则…";
+"rule_add_device" = "添加设备";
+"rule_add_group" = "添加组";
+"rule_remove" = "移除";
+"rule_all" = "全部（且）";
+"rule_any" = "至少一个（或）";
+"rule_and" = "且";
+"rule_or" = "或";
+"rule_save" = "保存";
+"rule_empty" = "请在每个组中至少添加一台设备。";
+"rule_duplicate" = "同一台设备只能使用一次。";
+"rule_invalid" = "无法读取已保存的规则。自动解锁已暂停。请保存新规则。";
+"rule_preview" = "规则摘要";
+"rule_match" = "规则已满足";
+"rule_miss" = "规则未满足";
+"rule_pending" = "等待测量";
+"rule_hint" = "选择“且”时，所有设备都必须在附近。选择“或”时，至少一台设备在附近即可。";
+"rule_devices" = "设备";
+"rule_already_added" = "已添加";
+"rule_group" = "组";
+"rule_no_devices" = "附近未找到其他设备。";
+"rule_unnamed" = "未命名设备";

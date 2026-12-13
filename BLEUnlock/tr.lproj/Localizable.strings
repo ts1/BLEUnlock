@@ -54,3 +54,27 @@
 "panel_bluetooth" = "Bluetooth kullanılamıyor";
 "panel_waiting" = "Sinyal bekleniyor";
 "panel_off" = "Kapalı";
+
+"rule_title" = "Yakınlık kuralı";
+"rule_edit" = "Kuralı düzenle…";
+"rule_add_device" = "Cihaz ekle";
+"rule_add_group" = "Grup ekle";
+"rule_remove" = "Kaldır";
+"rule_all" = "Tümü (VE)";
+"rule_any" = "En az biri (VEYA)";
+"rule_and" = "VE";
+"rule_or" = "VEYA";
+"rule_save" = "Kaydet";
+"rule_empty" = "Her gruba en az bir cihaz ekleyin.";
+"rule_duplicate" = "Aynı cihazı yalnızca bir kez kullanabilirsiniz.";
+"rule_invalid" = "Kayıtlı kural okunamadı. Otomatik kilit açma durduruldu. Yeni bir kural kaydedin.";
+"rule_preview" = "Kural özeti";
+"rule_match" = "Kural sağlandı";
+"rule_miss" = "Kural sağlanmadı";
+"rule_pending" = "Ölçüm bekleniyor";
+"rule_hint" = "VE için tüm cihazlar, VEYA için en az bir cihaz yakında olmalıdır.";
+"rule_devices" = "Cihazlar";
+"rule_already_added" = "Eklendi";
+"rule_group" = "Grup";
+"rule_no_devices" = "Yakında başka cihaz bulunamadı.";
+"rule_unnamed" = "İsimsiz cihaz";

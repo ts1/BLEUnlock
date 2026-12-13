@@ -54,3 +54,27 @@
 "panel_bluetooth" = "Bluetooth är inte tillgängligt";
 "panel_waiting" = "Väntar på signal";
 "panel_off" = "Av";
+
+"rule_title" = "Närhetsregel";
+"rule_edit" = "Redigera regel…";
+"rule_add_device" = "Lägg till enhet";
+"rule_add_group" = "Lägg till grupp";
+"rule_remove" = "Ta bort";
+"rule_all" = "Alla (OCH)";
+"rule_any" = "Minst en (ELLER)";
+"rule_and" = "OCH";
+"rule_or" = "ELLER";
+"rule_save" = "Spara";
+"rule_empty" = "Lägg till minst en enhet i varje grupp.";
+"rule_duplicate" = "Du kan bara använda varje enhet en gång.";
+"rule_invalid" = "Den sparade regeln kunde inte läsas. Automatisk upplåsning har pausats. Spara en ny regel.";
+"rule_preview" = "Regelöversikt";
+"rule_match" = "Regeln är uppfylld";
+"rule_miss" = "Regeln är inte uppfylld";
+"rule_pending" = "Väntar på mätvärden";
+"rule_hint" = "Med OCH måste alla enheter vara i närheten. Med ELLER räcker det med en.";
+"rule_devices" = "Enheter";
+"rule_already_added" = "Tillagd";
+"rule_group" = "Grupp";
+"rule_no_devices" = "Inga andra enheter hittades i närheten.";
+"rule_unnamed" = "Namnlös enhet";

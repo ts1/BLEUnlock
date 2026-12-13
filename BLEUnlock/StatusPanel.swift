@@ -75,17 +75,15 @@ private final class PanelModel: ObservableObject {
     init(app: AppDelegate) { self.app = app }
 
     var signal: PanelSignal {
-        PanelSignal(powered: app.ble.centralMgr.state == .poweredOn,
-                    selected: app.ble.monitoredUUID != nil, present: app.ble.presence,
-                    sample: app.connected ? app.lastRSSI : nil)
+        let id = app.monitoredIDs.first
+        return PanelSignal(powered: app.ble.centralMgr.state == .poweredOn,
+                           selected: id != nil, state: app.ble.state,
+                           sample: id.flatMap(app.ble.reading(for:)))
     }
 
     var deviceName: String {
-        guard let uuid = app.ble.monitoredUUID else { return t("panel_choose") }
-        let name = app.ble.monitoredPeripheral?.name ?? app.ble.devices[uuid]?.blName
-        guard let value = name?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !value.isEmpty else { return t("panel_monitored") }
-        return value
+        guard let uuid = app.monitoredIDs.first else { return t("panel_choose") }
+        return app.ruleNames[uuid.uuidString] ?? app.ble.name(for: uuid) ?? t("panel_monitored")
     }
 
     func pick(_ menu: NSMenu) {
@@ -157,13 +155,25 @@ private struct StatusPanel: View {
             Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "")
                 .font(.system(size: 16, weight: .semibold))
             Spacer(minLength: 0)
-            switch model.signal {
-            case .unavailable: badge(t("panel_bluetooth"), .orange)
-            case .unconfigured: badge(t("device_not_set"), .secondary)
-            case .waiting: badge(t("panel_waiting"), .secondary)
-            case .lost: badge(t("not_detected"), .orange)
-            case .nearby: badge(t("panel_nearby"), .green)
-            case .away: badge(t("panel_away"), .orange)
+            if app.invalidRule {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+            } else if ble.centralMgr.state != .poweredOn {
+                badge(t("panel_bluetooth"), .orange)
+            } else if app.monitoredIDs.count > 1 {
+                switch ble.state {
+                case .near: badge(t("rule_match"), .green)
+                case .away: badge(t("rule_miss"), .orange)
+                case .unknown: badge(t("rule_pending"), .secondary)
+                }
+            } else {
+                switch model.signal {
+                case .unavailable: badge(t("panel_bluetooth"), .orange)
+                case .unconfigured: badge(t("device_not_set"), .secondary)
+                case .waiting, .undecided: badge(t("panel_waiting"), .secondary)
+                case .lost: badge(t("not_detected"), .orange)
+                case .nearby: badge(t("panel_nearby"), .green)
+                case .away: badge(t("panel_away"), .orange)
+                }
             }
         }
     }
@@ -200,39 +210,16 @@ private struct StatusPanel: View {
     private var status: some View {
         VStack(alignment: .leading, spacing: 12) {
             card {
-                Button { model.pick(app.deviceMenu) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundColor(accent)
-                            .frame(width: 38, height: 38)
-                            .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(t("device")).font(.caption).foregroundColor(.secondary)
-                            Text(model.deviceName).font(.headline).lineLimit(1).truncationMode(.middle)
-                        }
-                        Spacer(minLength: 0)
-                        chevron
-                    }
-                    .padding(.vertical, 7)
-                    .contentShape(Rectangle())
+                if app.invalidRule {
+                    Text(t("rule_invalid")).foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+                } else if app.monitoredIDs.count > 1, let rule = ble.rule {
+                    groupStatus(rule)
+                } else {
+                    singleDevice
                 }
-                .buttonStyle(.plain)
-                .help(t("panel_choose"))
-                if let reading = model.signal.reading {
-                    Divider()
-                    HStack {
-                        Text(t("panel_signal"))
-                        Text(ble.activeModeTimer != nil ? t("panel_active") : t("panel_passive"))
-                            .font(.caption).foregroundColor(.secondary)
-                        Spacer()
-                        Text(verbatim: "\(reading) dBm").monospacedDigit().fontWeight(.semibold)
-                    }
-                    .padding(.top, 10)
-                    ProgressView(value: model.signal.fraction)
-                        .tint(accent).padding(.top, 5).padding(.bottom, 9)
-                        .accessibilityHidden(true)
-                }
+                Divider()
+                action(t("rule_edit"), "slider.horizontal.3", nil, app.showRuleEditor)
             }
 
             card {
@@ -248,6 +235,73 @@ private struct StatusPanel: View {
             Text(t("panel_signal_hint")).font(.caption).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder private var singleDevice: some View {
+        Button { model.pick(app.deviceMenu) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundColor(accent)
+                    .frame(width: 38, height: 38)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(t("device")).font(.caption).foregroundColor(.secondary)
+                    Text(model.deviceName).font(.headline).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+                chevron
+            }
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(t("panel_choose"))
+        if let reading = model.signal.reading {
+            Divider()
+            HStack {
+                Text(t("panel_signal"))
+                Text(app.monitoredIDs.first.map(ble.isActive(for:)) == true ? t("panel_active") : t("panel_passive"))
+                    .font(.caption).foregroundColor(.secondary)
+                Spacer()
+                Text(verbatim: "\(reading) dBm").monospacedDigit().fontWeight(.semibold)
+            }
+            .padding(.top, 10)
+            ProgressView(value: model.signal.fraction)
+                .tint(accent).padding(.top, 5).padding(.bottom, 9)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func groupStatus(_ rule: DeviceRule) -> some View {
+        let ids = app.monitoredIDs
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(rule.summary(all: t("rule_and"), any: t("rule_or")) { id in
+                UUID(uuidString: id).map(app.displayName) ?? t("rule_unnamed")
+            })
+            .font(.headline).lineLimit(3)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(ids, id: \.self) { id in
+                        HStack(spacing: 7) {
+                            Text(app.displayName(id)).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 0)
+                            if let value = ble.reading(for: id) {
+                                Text(verbatim: "\(value) dBm").monospacedDigit().foregroundColor(.secondary)
+                            }
+                            switch ble.state(for: id) {
+                            case .near: badge(t("panel_nearby"), .green)
+                            case .away: badge(ble.reading(for: id) == nil ? t("not_detected") : t("panel_away"), .orange)
+                            case .unknown: badge(t("panel_waiting"), .secondary)
+                            }
+                        }
+                        .frame(height: 32)
+                    }
+                }
+            }
+            .frame(height: CGFloat(min(ids.count, 5)) * 32)
+        }
+        .padding(.vertical, 8)
     }
 
     private var behavior: some View {
