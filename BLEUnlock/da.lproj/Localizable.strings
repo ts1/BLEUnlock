@@ -75,3 +75,4 @@
 "sleep_display_tip" = "Turns off the display immediately when locking.";
 "passive_mode_hint" = "Only listens to the device. Try it if Bluetooth acts up.";
 "passive_mode_tip" = "By default BLEUnlock connects to the device to read its signal. That can interfere with Bluetooth keyboards, mice, trackpads or Personal Hotspot. Passive mode only listens to the device's broadcasts.";
+"minimum_rssi" = "Minimum RSSI";

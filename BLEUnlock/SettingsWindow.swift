@@ -449,7 +449,7 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableVie
             label(t("nearby_devices"), bold: true),
             scrolling(scanTable, width: 480, height: 250),
             hint,
-            hstack([label(t("set_rssi_threshold") + ":"), thresholdField, NSView(), cancel, add]),
+            hstack([label(t("minimum_rssi") + ":"), thresholdField, NSView(), cancel, add]),
         ])
         stack.translatesAutoresizingMaskIntoConstraints = false
         let content = NSView()
