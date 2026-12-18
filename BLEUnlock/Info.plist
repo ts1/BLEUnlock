@@ -19,7 +19,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.12.2</string>
 	<key>CFBundleVersion</key>
-	<string>796</string>
+	<string>807</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -28,6 +28,10 @@
 	<string>BLEUnlock uses Bluetooth to detect devices.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2019-2022 Takeshi Sone. MIT Licensed.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>BLEUnlock reads the Wi-Fi network name to apply Wi-Fi rules. macOS requires Location access for that.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>BLEUnlock reads the Wi-Fi network name to apply Wi-Fi rules. macOS requires Location access for that.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

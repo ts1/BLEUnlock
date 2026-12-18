@@ -16,6 +16,7 @@ This document is also available in [Japanese (日本語版はこちら)](README.
 - Works with any BLE devices that periodically transmits signal from [static MAC address](#notes-on-mac-address)
 - Unlocks your Mac for you when the BLE device is near your Mac, without entering password
 - Locks your Mac when the BLE device is away from your Mac
+- Different settings per Wi-Fi network, e.g. don't lock at home, lock everywhere else
 - Optionally runs your own script upon lock/unlock
 - Optionally wakes from display sleep
 - Optionally pauses and unpauses music/video playback when you're away and back
@@ -48,6 +49,7 @@ Permission | Description
 Bluetooth | Obviously, Bluetooth access is required. Choose *OK*.
 Accessibility | This is required to unlock the locked screen. Click *Open System Preferences*, click the lock icon on the bottom left to unlock, and turn on BLEUnlock.
 Keychain | (Not always asked) If asked, you have to choose **Always Allow** because it is required while the screen is locked.
+Location | (Asked when you use Wi-Fi rules) macOS only lets apps read the Wi-Fi network name with Location access. Without it, every network counts as *Other networks*.
 Notification | (Optional) BLEUnlock shows a message on the lock screen when it locks the screen. It is helpful to know if it's working properly. Additionally, to see the message on the lock screen, you need to set *Show previews* to *always* in the *Notification* preference pane. 
 
 > NOTE: The number of permissions required increases with each version of macOS, so if you are using an older OS, you may not be asked for one or more permissions.
@@ -55,17 +57,50 @@ Notification | (Optional) BLEUnlock shows a message on the lock screen when it l
 Then it asks your login password to unlock the lock screen.
 It will be stored safely in Keychain. 
 
-Finally, from the menu bar icon, select *Device*.
+Finally, from the menu bar icon, choose *Settings…* and click *Add Device*.
 It starts scanning nearby BLE devices.
-Select your device, and you're done!
+Select your device and click *Add Device*, and you're done!
 
-## Options
+## Menu
+
+Item | Description
+-----|---
+Lock Screen Now | It locks the screen regardless of whether the BLE device is nearby or not; it will unlock once the BLE device moves away and then moves closer again. This is useful to ensure that the screen is locked before you leave your seat.
+Pause BLEUnlock | Temporarily turns off both locking and unlocking, whatever the rules say, until you choose it again or restart BLEUnlock.
+Settings… | Opens the Settings window (⌘,).
+
+Below the signal strength, the menu shows which rule applies right now, e.g. *Wi-Fi: Home – auto-lock off*.
+
+## Settings
+
+The Settings window has your saved devices on the left and the rules of the selected device on the right.
+
+### Devices
+
+Item | Description
+-----|---
+Add Device | Scans for nearby BLE devices, sorted by name. Select one and click *Add Device* (or double-click it).
+Minimum RSSI | (In the *Add Device* list) Devices with RSSI below this value are not displayed.
+Remove | Removes the device and its rules.
+Use This Device | BLEUnlock monitors one device at a time, marked with ✓. The first device you add is used automatically.
+Set Password... | If you changed your login password, use this.
+Launch at Login | Launches BLEUnlock when you login.
+
+### Wi-Fi rules
+
+Each device has one rule per Wi-Fi network you add, and an *Other networks and no Wi-Fi* rule that applies everywhere else.
+When the Mac joins a different network, the matching rule applies automatically. The rule that applies right now is shown in bold.
+
+To add a rule, connect to the network and click *Add Current Wi-Fi*. The new rule starts with the settings of *Other networks*.
+
+For example, to stop locking at home: add your home network and turn off *Auto-lock* (and *Auto-unlock*, if you like) in its rule.
+
+### Rule settings
 
 Option | Description
 -------|---
-Lock Screen Now | It locks the screen regardless of whether the BLE device is nearby or not; it will unlock once the BLE device moves away and then moves closer again. This is useful to ensure that the screen is locked before you leave your seat.
-Unlock RSSI | Bluetooth signal strength to unlock. Larger value indicates that the BLE device needs to be closer to the Mac to unlock. Choose *Disable* to disable unlocking.
-Lock RSSI | Bluetooth signal strength to lock. Smaller value indicates that the BLE device needs to be farther away from the Mac to lock. Choose *Disable* to disable locking.
+Auto-lock, Lock RSSI | Lock when the signal drops below this strength. Smaller value indicates that the BLE device needs to be farther away from the Mac to lock. Turn off *Auto-lock* to disable locking.
+Auto-unlock, Unlock RSSI | Unlock when the signal is above this strength. Larger value indicates that the BLE device needs to be closer to the Mac to unlock. Turn off *Auto-unlock* to disable unlocking. Unlock RSSI can't be lower than Lock RSSI.
 Delay to Lock | Duration of time before it locks the Mac when it detects that the BLE device is away. If the BLE device comes closer within that time, no lock will occur.
 No-Signal Timeout | Time between last signal reception and locking. If you experience frequent "Signal is lost" locking, increase this value.
 Wake on Proximity | Wakes up the display from sleep when the BLE device approaches while locking.
@@ -73,10 +108,9 @@ Wake without Unlocking | BLEUnlock will not unlock the Mac when the display wake
 Pause "Now Playing" while Locked | On lock/unlock, BLEUnlock pauses/unpauses playback of music or video (including Apple Music, QuickTime Player and Spotify) that is controlled by *Now Playing* widget or the ⏯ key on the keyboard.
 Use Screensaver to Lock | If this option is set, BLEUnlock launches screensaver instead of locking. For this option to work properly, you need to set *Require password **immediately** after sleep or screen saver begins* option in *Security & Privacy* preference pane.
 Turn Off Screen on Lock | Turn off the display immediately when locking.
-Set Password... | If you changed your login password, use this.
 Passive Mode | By default it actively tries to connect to the BLE device and read the RSSI. Most of the time, the default is recommended and works stably. However, if you are using other Bluetooth things like keyboard, mouse, track pad or most notably Bluetooth Personal Hotspot, the default mode may interfere with each other. 2.4GHz WiFi may interfere as well. If you are experiencing instability of Bluetooth, turn on Passive Mode.
-Launch at Login | Launches BLEUnlock when you login.
-Set Minimum RSSI | Devices with RSSI below this value will not be displayed in the device scan list.
+
+Each option also has a short explanation under it in the Settings window.
 
 ## Troubleshooting
 
@@ -88,6 +122,10 @@ To identify the device, try moving the device closer to or farther away from the
 
 If you don't see *any* device in the list, try resetting the Bluetooth module as described below.
 
+### Wi-Fi rules don't apply
+
+Make sure BLEUnlock is turned on in *System Settings* > *Privacy & Security* > *Location Services*. Without it, BLEUnlock can't see the network name and uses the *Other networks* rule everywhere.
+
 ### It fails to unlock
 
 Make sure BLEUnlock is turned on in *System Preferences* > *Security & Privacy* > *Privacy* > *Accessibility*.
@@ -97,7 +135,7 @@ If it asks for permission to access its own password in Keychain, you must choos
 
 ### "Signal is lost" occurs frequently
 
-Increase *No-Signal Timeout*.
+Increase *No-Signal Timeout* in the rule that applies.
 Or try *Passive Mode*.
 
 ### My Bluetooth keyboard, mouse, Personal Hotspot, or whatever Bluetooth, went nuts!
@@ -129,7 +167,7 @@ Fortunately, on Apple devices, if you are signed in with the same Apple ID as yo
 For other devices, including Android, the way to resolve the address is unknown.
 If your non-Apple device changes its MAC address over time, unfortunately BLEUnlock can't support it.
 
-To check if the MAC address is resolved correctly, compare the MAC address displayed in the *Device* scan list of BLEUnlock with the one that is displayed on your device.
+To check if the MAC address is resolved correctly, compare the MAC address displayed in the *Add Device* list of BLEUnlock with the one that is displayed on your device.
 
 ## Run script on lock/unlock
 

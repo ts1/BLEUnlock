@@ -1,22 +1,49 @@
 import Cocoa
 import Quartz
 import ServiceManagement
+import CoreWLAN
+import CoreLocation
 
 func t(_ key: String) -> String {
     return NSLocalizedString(key, comment: "")
 }
 
+// Settings that apply on one Wi-Fi network (ssid) or, with ssid nil, on all other networks and without Wi-Fi.
+struct Rule: Codable {
+    var ssid: String? = nil
+    var lock = true
+    var lockRSSI = -80
+    var unlock = true
+    var unlockRSSI = -60
+    var lockDelay = 5
+    var timeout = 60
+    var wakeOnProximity = false
+    var wakeWithoutUnlocking = false
+    var pauseMusic = false
+    var screensaver = false
+    var sleepDisplay = false
+    var passiveMode = false
+}
+
+struct SavedDevice: Codable {
+    var uuid: String
+    var name: String
+    var rules: [Rule]
+    var other: Rule
+}
+
 @NSApplicationMain
-class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, NSUserNotificationCenterDelegate, BLEDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, NSUserNotificationCenterDelegate, BLEDelegate, CWEventDelegate, CLLocationManagerDelegate {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let ble = BLE()
     let mainMenu = NSMenu()
-    let deviceMenu = NSMenu()
-    let lockRSSIMenu = NSMenu()
-    let unlockRSSIMenu = NSMenu()
-    let timeoutMenu = NSMenu()
-    let lockDelayMenu = NSMenu()
-    var deviceDict: [UUID: NSMenuItem] = [:]
+    let wifiClient = CWWiFiClient.shared()
+    let locationManager = CLLocationManager()
+    var settingsWindow: SettingsWindowController?
+    var manualPause = false
+    var activeRule = Rule()
+    var ruleStatusMenuItem: NSMenuItem?
+    var pauseMenuItem: NSMenuItem?
     var monitorMenuItem : NSMenuItem?
     let prefs = UserDefaults.standard
     var displaySleep = false
@@ -31,89 +58,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
     var inScreensaver = false
     var lastRSSI: Int? = nil
 
-    func menuWillOpen(_ menu: NSMenu) {
-        if menu == deviceMenu {
-            ble.startScanning()
-        } else if menu == lockRSSIMenu {
-            for item in menu.items {
-                if item.tag == ble.lockRSSI {
-                    item.state = .on
-                } else {
-                    item.state = .off
-                }
-            }
-        } else if menu == unlockRSSIMenu {
-            for item in menu.items {
-                if item.tag == ble.unlockRSSI {
-                    item.state = .on
-                } else {
-                    item.state = .off
-                }
-            }
-        } else if menu == timeoutMenu {
-            for item in menu.items {
-                if item.tag == Int(ble.signalTimeout) {
-                    item.state = .on
-                } else {
-                    item.state = .off
-                }
-            }
-        } else if menu == lockDelayMenu {
-            for item in menu.items {
-                if item.tag == Int(ble.proximityTimeout) {
-                    item.state = .on
-                } else {
-                    item.state = .off
-                }
-            }
-        }
+    func newDevice(device: Device) {
+        settingsWindow?.devicesChanged()
     }
 
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.menu == lockRSSIMenu {
-            return menuItem.tag <= ble.unlockRSSI
-        } else if menuItem.menu == unlockRSSIMenu {
-            return menuItem.tag >= ble.lockRSSI
-        }
-        return true
-    }
-    
-    func menuDidClose(_ menu: NSMenu) {
-        if menu == deviceMenu {
-            ble.stopScanning()
-        }
-    }
-    
-    func menuItemTitle(device: Device) -> String {
-        var desc : String!
-        if let mac = device.macAddr {
-            let prettifiedMac = mac.replacingOccurrences(of: "-", with: ":").uppercased()
-            desc = String(format: "%@ (%@)", device.description, prettifiedMac)
-        } else {
-            desc = device.description
-        }
-        return String(format: "%@ (%ddBm)", desc, device.rssi)
-    }
-    
-    func newDevice(device: Device) {
-        let menuItem = deviceMenu.addItem(withTitle: menuItemTitle(device: device), action:#selector(selectDevice), keyEquivalent: "")
-        deviceDict[device.uuid] = menuItem
-        if (device.uuid == ble.monitoredUUID) {
-            menuItem.state = .on
-        }
-    }
-    
     func updateDevice(device: Device) {
-        if let menu = deviceDict[device.uuid] {
-            menu.title = menuItemTitle(device: device)
-        }
+        settingsWindow?.devicesChanged()
     }
-    
+
     func removeDevice(device: Device) {
-        if let menuItem = deviceDict[device.uuid] {
-            menuItem.menu?.removeItem(menuItem)
-        }
-        deviceDict.removeValue(forKey: device.uuid)
+        settingsWindow?.devicesChanged()
     }
 
     func updateRSSI(rssi: Int?, active: Bool) {
@@ -178,7 +132,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
     }
 
     func pauseNowPlaying() {
-        guard prefs.bool(forKey: "pauseItunes") else { return }
+        guard activeRule.pauseMusic else { return }
         MRMediaRemoteGetNowPlayingApplicationIsPlaying(
             DispatchQueue.main,
             { (playing) in
@@ -192,7 +146,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
     }
     
     func playNowPlaying() {
-        guard prefs.bool(forKey: "pauseItunes") else { return }
+        guard activeRule.pauseMusic else { return }
         if nowPlayingWasPlaying {
             print("play")
             Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false, block: { _ in
@@ -203,13 +157,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
     }
 
     func lockOrSaveScreen() {
-        if prefs.bool(forKey: "screensaver") {
+        if activeRule.screensaver {
             NSWorkspace.shared.launchApplication("ScreenSaverEngine")
         } else {
             if SACLockScreenImmediate() != 0 {
                 print("Failed to lock screen")
             }
-            if prefs.bool(forKey: "sleepDisplay") {
+            if activeRule.sleepDisplay {
                 print("sleep display")
                 sleepDisplay()
             }
@@ -223,7 +177,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
                     NSUserNotificationCenter.default.removeDeliveredNotification(un)
                     userNotification = nil
                 }
-                if displaySleep && !systemSleep && prefs.bool(forKey: "wakeOnProximity") {
+                if displaySleep && !systemSleep && activeRule.wakeOnProximity {
                     print("Waking display")
                     wakeDisplay()
                     wakeTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true, block: { _ in
@@ -292,7 +246,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
             CGEvent(keyboardEventSource: src, virtualKey: 0x35, keyDown: false)?.post(tap: .cghidEventTap)
         }
 
-        guard !self.prefs.bool(forKey: "wakeWithoutUnlocking") else { return }
+        guard !self.activeRule.wakeWithoutUnlocking else { return }
 
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false, block: { _ in
             guard self.isScreenLocked() else { return }
@@ -365,16 +319,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         inScreensaver = false
     }
 
-    @objc func selectDevice(item: NSMenuItem) {
-        for (uuid, menuItem) in deviceDict {
-            if menuItem == item {
-                monitorDevice(uuid: uuid)
-                prefs.set(uuid.uuidString, forKey: "device")
-                menuItem.state = .on
-            } else {
-                menuItem.state = .off
-            }
-        }
+    func selectDevice(uuid: UUID) {
+        monitorDevice(uuid: uuid)
+        prefs.set(uuid.uuidString, forKey: "device")
+        applyActiveRule()
+    }
+
+    func stopMonitoring() {
+        ble.stopMonitor()
+        prefs.removeObject(forKey: "device")
+        connected = false
+        statusItem.button?.image = NSImage(named: "StatusBarDisconnected")
+        monitorMenuItem?.title = t("device_not_set")
+        applyActiveRule()
     }
 
     func monitorDevice(uuid: UUID) {
@@ -462,96 +419,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         }
     }
     
-    @objc func setRSSIThreshold() {
-        let msg = NSAlert()
-        msg.addButton(withTitle: t("ok"))
-        msg.addButton(withTitle: t("cancel"))
-        msg.messageText = t("enter_rssi_threshold")
-        msg.informativeText = t("enter_rssi_threshold_info")
-        msg.window.title = "BLEUnlock"
-        
-        let txt = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 20))
-        txt.placeholderString = String(ble.thresholdRSSI)
-        msg.accessoryView = txt
-        txt.becomeFirstResponder()
-        NSApp.activate(ignoringOtherApps: true)
-        let response = msg.runModal()
-        
-        if (response == .alertFirstButtonReturn) {
-            let val = txt.intValue
-            ble.thresholdRSSI = Int(val)
-            prefs.set(val, forKey: "thresholdRSSI")
-        }
-    }
-
-    @objc func toggleWakeOnProximity(_ menuItem: NSMenuItem) {
-        let value = !prefs.bool(forKey: "wakeOnProximity")
-        menuItem.state = value ? .on : .off
-        prefs.set(value, forKey: "wakeOnProximity")
-    }
-
-    @objc func setLockRSSI(_ menuItem: NSMenuItem) {
-        let value = menuItem.tag
-        prefs.set(value, forKey: "lockRSSI")
-        ble.lockRSSI = value
-    }
-    
-    @objc func setUnlockRSSI(_ menuItem: NSMenuItem) {
-        let value = menuItem.tag
-        prefs.set(value, forKey: "unlockRSSI")
-        ble.unlockRSSI = value
-    }
-
-    @objc func setTimeout(_ menuItem: NSMenuItem) {
-        let value = menuItem.tag
-        prefs.set(value, forKey: "timeout")
-        ble.signalTimeout = Double(value)
-    }
-
-    @objc func setLockDelay(_ menuItem: NSMenuItem) {
-        let value = menuItem.tag
-        prefs.set(value, forKey: "lockDelay")
-        ble.proximityTimeout = Double(value)
-    }
-
-    @objc func toggleLaunchAtLogin(_ menuItem: NSMenuItem) {
-        let launchAtLogin = !prefs.bool(forKey: "launchAtLogin")
-        prefs.set(launchAtLogin, forKey: "launchAtLogin")
-        menuItem.state = launchAtLogin ? .on : .off
-        SMLoginItemSetEnabled(Bundle.main.bundleIdentifier! + ".Launcher" as CFString, launchAtLogin)
-    }
-
-    @objc func togglePauseNowPlaying(_ menuItem: NSMenuItem) {
-        let pauseNowPlaying = !prefs.bool(forKey: "pauseItunes")
-        prefs.set(pauseNowPlaying, forKey: "pauseItunes")
-        menuItem.state = pauseNowPlaying ? .on : .off
-    }
-    
-    @objc func toggleUseScreensaver(_ menuItem: NSMenuItem) {
-        let value = !prefs.bool(forKey: "screensaver")
-        prefs.set(value, forKey: "screensaver")
-        menuItem.state = value ? .on : .off
-    }
-
-    @objc func toggleSleepDisplay(_ menuItem: NSMenuItem) {
-        let value = !prefs.bool(forKey: "sleepDisplay")
-        prefs.set(value, forKey: "sleepDisplay")
-        menuItem.state = value ? .on : .off
-    }
-    
-    @objc func togglePassiveMode(_ menuItem: NSMenuItem) {
-        let passiveMode = !prefs.bool(forKey: "passiveMode")
-        prefs.set(passiveMode, forKey: "passiveMode")
-        menuItem.state = passiveMode ? .on : .off
-        ble.setPassiveMode(passiveMode)
-    }
-
-    @objc func toggleWakeWithoutUnlocking(_ menuItem: NSMenuItem) {
-        let wakeWithoutUnlocking = !prefs.bool(forKey: "wakeWithoutUnlocking")
-        prefs.set(wakeWithoutUnlocking, forKey: "wakeWithoutUnlocking")
-        menuItem.state = wakeWithoutUnlocking ? .on : .off
-    }
-
     @objc func lockNow() {
         guard !isScreenLocked() else { return }
         manualLock = true
@@ -559,102 +426,168 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         lockOrSaveScreen()
     }
     
+    // MARK: Devices and rules
+
+    var savedDevices: [SavedDevice] {
+        get {
+            if let data = prefs.data(forKey: "savedDevices"),
+               let devices = try? JSONDecoder().decode([SavedDevice].self, from: data) {
+                return devices
+            }
+            return legacyDevices()
+        }
+        set {
+            do {
+                prefs.set(try JSONEncoder().encode(newValue), forKey: "savedDevices")
+            } catch {
+                errorModal("Failed to save settings", info: error.localizedDescription)
+            }
+            applyActiveRule()
+        }
+    }
+
+    // Settings from before per-device rules: the selected device with the old global settings as its "other networks" rule.
+    func legacyDevices() -> [SavedDevice] {
+        guard let uuid = prefs.string(forKey: "device") else { return [] }
+        var rule = Rule()
+        let lockRSSI = prefs.integer(forKey: "lockRSSI")
+        if lockRSSI == ble.LOCK_DISABLED {
+            rule.lock = false
+        } else if lockRSSI != 0 {
+            rule.lockRSSI = lockRSSI
+        }
+        let unlockRSSI = prefs.integer(forKey: "unlockRSSI")
+        if unlockRSSI == ble.UNLOCK_DISABLED {
+            rule.unlock = false
+        } else if unlockRSSI != 0 {
+            rule.unlockRSSI = unlockRSSI
+        }
+        if prefs.integer(forKey: "lockDelay") != 0 { rule.lockDelay = prefs.integer(forKey: "lockDelay") }
+        if prefs.integer(forKey: "timeout") != 0 { rule.timeout = prefs.integer(forKey: "timeout") }
+        rule.wakeOnProximity = prefs.bool(forKey: "wakeOnProximity")
+        rule.wakeWithoutUnlocking = prefs.bool(forKey: "wakeWithoutUnlocking")
+        rule.pauseMusic = prefs.bool(forKey: "pauseItunes")
+        rule.screensaver = prefs.bool(forKey: "screensaver")
+        rule.sleepDisplay = prefs.bool(forKey: "sleepDisplay")
+        rule.passiveMode = prefs.bool(forKey: "passiveMode")
+        let name = ble.devices[UUID(uuidString: uuid) ?? UUID()]?.description ?? t("device")
+        return [SavedDevice(uuid: uuid, name: name, rules: [], other: rule)]
+    }
+
+    func currentSSID() -> String? {
+        return wifiClient.interface()?.ssid()
+    }
+
+    func applyActiveRule() {
+        let device = savedDevices.first(where: { $0.uuid == ble.monitoredUUID?.uuidString })
+        var rule = device?.other ?? Rule()
+        var ruleName = t("rule_other_networks")
+        if let ssid = currentSSID(), let r = device?.rules.first(where: { $0.ssid == ssid }) {
+            rule = r
+            ruleName = String(format: t("status_rule_network"), ssid)
+        }
+        activeRule = rule
+        ble.lockRSSI = rule.lock && !manualPause ? rule.lockRSSI : ble.LOCK_DISABLED
+        ble.unlockRSSI = rule.unlock && !manualPause ? rule.unlockRSSI : ble.UNLOCK_DISABLED
+        ble.proximityTimeout = Double(rule.lockDelay)
+        ble.signalTimeout = Double(rule.timeout)
+        if ble.passiveMode != rule.passiveMode {
+            ble.setPassiveMode(rule.passiveMode)
+        }
+
+        pauseMenuItem?.state = manualPause ? .on : .off
+        if device == nil {
+            ruleStatusMenuItem?.isHidden = true
+        } else {
+            var status = ruleName
+            if manualPause {
+                status = t("status_paused")
+            } else if !rule.lock && !rule.unlock {
+                status += " – " + t("status_lock_unlock_off")
+            } else if !rule.lock {
+                status += " – " + t("status_lock_off")
+            } else if !rule.unlock {
+                status += " – " + t("status_unlock_off")
+            }
+            ruleStatusMenuItem?.title = status
+            ruleStatusMenuItem?.isHidden = false
+        }
+        settingsWindow?.stateChanged()
+    }
+
+    @objc func toggleManualPause() {
+        manualPause = !manualPause
+        applyActiveRule()
+    }
+
+    func ssidDidChangeForWiFiInterface(withName interfaceName: String) {
+        DispatchQueue.main.async { self.applyActiveRule() }
+    }
+
+    func linkDidChangeForWiFiInterface(withName interfaceName: String) {
+        DispatchQueue.main.async { self.applyActiveRule() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        applyActiveRule()
+    }
+
+    var locationAuthorized: Bool {
+        let status = CLLocationManager.authorizationStatus()
+        return status != .notDetermined && status != .denied && status != .restricted
+    }
+
+    func requestLocationAccessIfNeeded() {
+        // Since macOS 10.15 the Wi-Fi network name is only readable with Location Services access.
+        guard CLLocationManager.authorizationStatus() == .notDetermined else { return }
+        if #available(macOS 10.15, *) {
+            locationManager.requestWhenInUseAuthorization()
+        }
+    }
+
+    func openLocationSettings() {
+        if CLLocationManager.authorizationStatus() == .notDetermined {
+            requestLocationAccessIfNeeded()
+        } else {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
+        }
+    }
+
+    func startWiFiMonitoring() {
+        locationManager.delegate = self
+        wifiClient.delegate = self
+        do {
+            try wifiClient.startMonitoringEvent(with: .ssidDidChange)
+            try wifiClient.startMonitoringEvent(with: .linkDidChange)
+        } catch {
+            print("Failed to monitor Wi-Fi events: \(error)")
+        }
+        if savedDevices.contains(where: { !$0.rules.isEmpty }) {
+            requestLocationAccessIfNeeded()
+        }
+        applyActiveRule()
+    }
+
     @objc func showAboutBox() {
         AboutBox.showAboutBox()
     }
 
-    func constructRSSIMenu(_ menu: NSMenu, _ action: Selector) {
-        menu.addItem(withTitle: t("closer"), action: nil, keyEquivalent: "")
-        for proximity in stride(from: -30, to: -100, by: -5) {
-            let item = menu.addItem(withTitle: String(format: "%ddBm", proximity), action: action, keyEquivalent: "")
-            item.tag = proximity
+    @objc func showSettings() {
+        if settingsWindow == nil {
+            settingsWindow = SettingsWindowController(app: self)
         }
-        menu.addItem(withTitle: t("farther"), action: nil, keyEquivalent: "")
-        menu.delegate = self
+        settingsWindow?.show()
     }
-    
+
     func constructMenu() {
         monitorMenuItem = mainMenu.addItem(withTitle: t("device_not_set"), action: nil, keyEquivalent: "")
-        
-        var item: NSMenuItem
-
-        item = mainMenu.addItem(withTitle: t("lock_now"), action: #selector(lockNow), keyEquivalent: "")
+        ruleStatusMenuItem = mainMenu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        ruleStatusMenuItem?.isHidden = true
         mainMenu.addItem(NSMenuItem.separator())
-
-        item = mainMenu.addItem(withTitle: t("device"), action: nil, keyEquivalent: "")
-        item.submenu = deviceMenu
-        deviceMenu.delegate = self
-        deviceMenu.addItem(withTitle: t("scanning"), action: nil, keyEquivalent: "")
-
-        let unlockRSSIItem = mainMenu.addItem(withTitle: t("unlock_rssi"), action: nil, keyEquivalent: "")
-        unlockRSSIItem.submenu = unlockRSSIMenu
-        item = unlockRSSIMenu.addItem(withTitle: t("disabled"), action: #selector(setUnlockRSSI), keyEquivalent: "")
-        item.tag = ble.UNLOCK_DISABLED
-        constructRSSIMenu(unlockRSSIMenu, #selector(setUnlockRSSI))
-
-        let lockRSSIItem = mainMenu.addItem(withTitle: t("lock_rssi"), action: nil, keyEquivalent: "")
-        lockRSSIItem.submenu = lockRSSIMenu
-        constructRSSIMenu(lockRSSIMenu, #selector(setLockRSSI))
-        item = lockRSSIMenu.addItem(withTitle: t("disabled"), action: #selector(setLockRSSI), keyEquivalent: "")
-        item.tag = ble.LOCK_DISABLED
-
-        let lockDelayItem = mainMenu.addItem(withTitle: t("lock_delay"), action: nil, keyEquivalent: "")
-        lockDelayItem.submenu = lockDelayMenu
-        lockDelayMenu.addItem(withTitle: "2 " + t("seconds"), action: #selector(setLockDelay), keyEquivalent: "").tag = 2
-        lockDelayMenu.addItem(withTitle: "5 " + t("seconds"), action: #selector(setLockDelay), keyEquivalent: "").tag = 5
-        lockDelayMenu.addItem(withTitle: "15 " + t("seconds"), action: #selector(setLockDelay), keyEquivalent: "").tag = 15
-        lockDelayMenu.addItem(withTitle: "30 " + t("seconds"), action: #selector(setLockDelay), keyEquivalent: "").tag = 30
-        lockDelayMenu.addItem(withTitle: "1 " + t("minute"), action: #selector(setLockDelay), keyEquivalent: "").tag = 60
-        lockDelayMenu.addItem(withTitle: "2 " + t("minutes"), action: #selector(setLockDelay), keyEquivalent: "").tag = 120
-        lockDelayMenu.addItem(withTitle: "5 " + t("minutes"), action: #selector(setLockDelay), keyEquivalent: "").tag = 300
-        lockDelayMenu.delegate = self
-
-        let timeoutItem = mainMenu.addItem(withTitle: t("timeout"), action: nil, keyEquivalent: "")
-        timeoutItem.submenu = timeoutMenu
-        timeoutMenu.addItem(withTitle: "30 " + t("seconds"), action: #selector(setTimeout), keyEquivalent: "").tag = 30
-        timeoutMenu.addItem(withTitle: "1 " + t("minute"), action: #selector(setTimeout), keyEquivalent: "").tag = 60
-        timeoutMenu.addItem(withTitle: "2 " + t("minutes"), action: #selector(setTimeout), keyEquivalent: "").tag = 120
-        timeoutMenu.addItem(withTitle: "5 " + t("minutes"), action: #selector(setTimeout), keyEquivalent: "").tag = 300
-        timeoutMenu.addItem(withTitle: "10 " + t("minutes"), action: #selector(setTimeout), keyEquivalent: "").tag = 600
-        timeoutMenu.delegate = self
-
-        item = mainMenu.addItem(withTitle: t("wake_on_proximity"), action: #selector(toggleWakeOnProximity), keyEquivalent: "")
-        if prefs.bool(forKey: "wakeOnProximity") {
-            item.state = .on
-        }
-
-        item = mainMenu.addItem(withTitle: t("wake_without_unlocking"), action: #selector(toggleWakeWithoutUnlocking), keyEquivalent: "")
-        if prefs.bool(forKey: "wakeWithoutUnlocking") {
-            item.state = .on
-        }
-
-        item = mainMenu.addItem(withTitle: t("pause_now_playing"), action: #selector(togglePauseNowPlaying), keyEquivalent: "")
-        if prefs.bool(forKey: "pauseItunes") {
-            item.state = .on
-        }
-
-        item = mainMenu.addItem(withTitle: t("use_screensaver_to_lock"), action: #selector(toggleUseScreensaver), keyEquivalent: "")
-        if prefs.bool(forKey: "screensaver") {
-            item.state = .on
-        }
-
-        item = mainMenu.addItem(withTitle: t("sleep_display"), action: #selector(toggleSleepDisplay), keyEquivalent: "")
-        if prefs.bool(forKey: "sleepDisplay") {
-            item.state = .on
-        }
-        
-        mainMenu.addItem(withTitle: t("set_password"), action: #selector(askPassword), keyEquivalent: "")
-
-        item = mainMenu.addItem(withTitle: t("passive_mode"), action: #selector(togglePassiveMode), keyEquivalent: "")
-        item.state = prefs.bool(forKey: "passiveMode") ? .on : .off
-        
-        item = mainMenu.addItem(withTitle: t("launch_at_login"), action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-        item.state = prefs.bool(forKey: "launchAtLogin") ? .on : .off
-        
-        mainMenu.addItem(withTitle: t("set_rssi_threshold"), action: #selector(setRSSIThreshold),
-                         keyEquivalent: "")
-
+        mainMenu.addItem(withTitle: t("lock_now"), action: #selector(lockNow), keyEquivalent: "")
+        pauseMenuItem = mainMenu.addItem(withTitle: t("pause_bleunlock"), action: #selector(toggleManualPause), keyEquivalent: "")
         mainMenu.addItem(NSMenuItem.separator())
+        mainMenu.addItem(withTitle: t("settings"), action: #selector(showSettings), keyEquivalent: ",")
         mainMenu.addItem(withTitle: t("about"), action: #selector(showAboutBox), keyEquivalent: "")
         mainMenu.addItem(NSMenuItem.separator())
         mainMenu.addItem(withTitle: t("quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -684,29 +617,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
                 monitorDevice(uuid: uuid)
             }
         }
-        let lockRSSI = prefs.integer(forKey: "lockRSSI")
-        if lockRSSI != 0 {
-            ble.lockRSSI = lockRSSI
-        }
-        let unlockRSSI = prefs.integer(forKey: "unlockRSSI")
-        if unlockRSSI != 0 {
-            ble.unlockRSSI = unlockRSSI
-        }
-        let timeout = prefs.integer(forKey: "timeout")
-        if timeout != 0 {
-            ble.signalTimeout = Double(timeout)
-        }
-        ble.setPassiveMode(prefs.bool(forKey: "passiveMode"))
         let thresholdRSSI = prefs.integer(forKey: "thresholdRSSI")
         if thresholdRSSI != 0 {
             ble.thresholdRSSI = thresholdRSSI
         }
-        let lockDelay = prefs.integer(forKey: "lockDelay")
-        if lockDelay != 0 {
-            ble.proximityTimeout = Double(lockDelay)
-        }
 
         NSUserNotificationCenter.default.delegate = self
+        startWiFiMonitoring()
 
         let nc = NSWorkspace.shared.notificationCenter;
         nc.addObserver(self, selector: #selector(onDisplaySleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
@@ -719,7 +636,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemVa
         dnc.addObserver(self, selector: #selector(onScreensaverStart), name: NSNotification.Name(rawValue: "com.apple.screensaver.didstart"), object: nil)
         dnc.addObserver(self, selector: #selector(onScreensaverStop), name: NSNotification.Name(rawValue: "com.apple.screensaver.didstop"), object: nil)
 
-        if ble.unlockRSSI != ble.UNLOCK_DISABLED && !prefs.bool(forKey: "wakeWithoutUnlocking") && fetchPassword() == nil {
+        if ble.unlockRSSI != ble.UNLOCK_DISABLED && !activeRule.wakeWithoutUnlocking && fetchPassword() == nil {
             askPassword()
         }
         checkAccessibility()

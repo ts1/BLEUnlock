@@ -36,6 +36,7 @@ class Device: NSObject {
     var scanTimer: Timer?
     var macAddr: String?
     var blName: String?
+    var advName: String?
     
     override var description: String {
         get {
@@ -57,6 +58,13 @@ class Device: NSObject {
                     if name != "iPhone" && name != "iPad" {
                         return name
                     }
+                }
+            }
+            // Name the device advertises itself (e.g. "John's Apple Watch") beats manufacturer/model.
+            if let name = advName ?? peripheral?.name {
+                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                if trimmed.count != 0 && trimmed != "iPhone" && trimmed != "iPad" {
+                    return trimmed
                 }
             }
             if let manu = manufacture {
@@ -182,6 +190,21 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         activeModeTimer?.invalidate()
         activeModeTimer = nil
         scanForPeripherals()
+    }
+
+    func stopMonitor() {
+        if let p = monitoredPeripheral {
+            centralMgr.cancelPeripheralConnection(p)
+        }
+        monitoredUUID = nil
+        monitoredPeripheral = nil
+        proximityTimer?.invalidate()
+        proximityTimer = nil
+        signalTimer?.invalidate()
+        signalTimer = nil
+        activeModeTimer?.invalidate()
+        activeModeTimer = nil
+        presence = false
     }
 
     func resetSignalTimer() {
@@ -330,12 +353,15 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
                 }
             }
             let dev = devices[peripheral.identifier]
+            let advName = ((advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name)
+                .flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
             var device: Device
             if (dev == nil) {
                 device = Device(uuid: peripheral.identifier)
                 if (rssi >= thresholdRSSI) {
                     device.peripheral = peripheral
                     device.rssi = rssi
+                    device.advName = advName
                     device.advData = advertisementData["kCBAdvDataManufacturerData"] as? Data
                     devices[peripheral.identifier] = device
                     central.connect(peripheral, options: nil)
@@ -344,6 +370,9 @@ class BLE: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
             } else {
                 device = dev!
                 device.rssi = rssi
+                if advName != nil {
+                    device.advName = advName
+                }
                 delegate?.updateDevice(device: device)
             }
             resetScanTimer(device: device)
